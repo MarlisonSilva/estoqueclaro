@@ -67,6 +67,11 @@ describe("semaforo", () => {
   it("insumo parado acima do mínimo é verde", () => {
     expect(semaforo(21, 20, 0, 10)).toBe("VERDE");
   });
+
+  it("saldo zero é ZERADO, mesmo sem mínimo", () => {
+    expect(semaforo(0, 0, 0, 10)).toBe("ZERADO");
+    expect(semaforo(0, 20, 2, 10)).toBe("ZERADO");
+  });
 });
 
 describe("quantidadeSugerida", () => {

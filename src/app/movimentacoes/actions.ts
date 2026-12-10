@@ -21,6 +21,7 @@ export async function registrarMovimentacaoAction(_: EstadoFormulario, form: For
         tipo: d.tipo,
         quantidade: d.quantidade,
         custoUnitario: d.tipo === "ENTRADA" ? d.custoUnitario : undefined,
+        validade: d.tipo === "ENTRADA" ? d.validade : undefined,
         motivo: d.motivo,
         data: d.data,
       });
@@ -28,6 +29,7 @@ export async function registrarMovimentacaoAction(_: EstadoFormulario, form: For
   } catch (e) {
     return { ...tratarErro(e), valores: valoresDoForm(form) };
   }
+  revalidatePath("/");
   revalidatePath("/movimentacoes");
   revalidatePath("/insumos", "layout");
   return { ok: true, mensagem: "Movimentação registrada." };

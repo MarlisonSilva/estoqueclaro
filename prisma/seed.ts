@@ -61,20 +61,22 @@ type InsumoSeed = {
   semCompraUltimosDias?: number;
   // ...e a contagem física de hoje achou só esta quantidade ("estoque cego").
   inventarioFinal?: number;
+  // Validade de cada lote comprado, em dias a partir da compra (sem = não vence).
+  validadeDias?: number;
 };
 
 const INSUMOS: InsumoSeed[] = [
   { chave: "caneca", nome: "Caneca cilíndrica branca 325 ml", categoria: "Cerâmica", unidade: "un", custoBase: 6.5, estoqueMinimo: 24, prazoEntregaDias: 7, gatilhoCompra: 60, lote: 144 },
   { chave: "caixa", nome: "Caixa de embalagem para caneca", categoria: "Embalagem", unidade: "un", custoBase: 1.2, estoqueMinimo: 30, prazoEntregaDias: 15, gatilhoCompra: 80, lote: 200, semCompraUltimosDias: 18, inventarioFinal: 75 },
   { chave: "papelSub", nome: "Papel sublimático A4", categoria: "Papel", unidade: "folha", custoBase: 0.35, estoqueMinimo: 100, prazoEntregaDias: 5, gatilhoCompra: 150, lote: 500 },
-  { chave: "tintaSub", nome: "Tinta sublimática (refil)", categoria: "Tinta", unidade: "ml", custoBase: 0.45, estoqueMinimo: 200, prazoEntregaDias: 10, gatilhoCompra: 350, lote: 800 },
-  { chave: "papelFoto", nome: "Papel fotográfico A4 180 g", categoria: "Papel", unidade: "folha", custoBase: 0.8, estoqueMinimo: 60, prazoEntregaDias: 5, gatilhoCompra: 90, lote: 200 },
+  { chave: "tintaSub", nome: "Tinta sublimática (refil)", categoria: "Tinta", unidade: "ml", custoBase: 0.45, estoqueMinimo: 200, prazoEntregaDias: 10, gatilhoCompra: 350, lote: 800, validadeDias: 180 },
+  { chave: "papelFoto", nome: "Papel fotográfico A4 180 g", categoria: "Papel", unidade: "folha", custoBase: 0.8, estoqueMinimo: 60, prazoEntregaDias: 5, gatilhoCompra: 90, lote: 200, validadeDias: 365 },
   { chave: "offset", nome: "Papel offset A4 75 g (miolo)", categoria: "Papel", unidade: "folha", custoBase: 0.1, estoqueMinimo: 1500, prazoEntregaDias: 7, gatilhoCompra: 3000, lote: 5000 },
   { chave: "laminacao", nome: "Filme de laminação BOPP", categoria: "Acabamento", unidade: "m", custoBase: 1.2, estoqueMinimo: 15, prazoEntregaDias: 7, gatilhoCompra: 25, lote: 100 },
   { chave: "wireo", nome: "Espiral wire-o 1/4\"", categoria: "Encadernação", unidade: "un", custoBase: 0.9, estoqueMinimo: 40, prazoEntregaDias: 12, gatilhoCompra: 70, lote: 200, semCompraUltimosDias: 20, inventarioFinal: 22 },
   { chave: "papelao", nome: "Papelão Paraná 1,5 mm (capa A4)", categoria: "Papel", unidade: "folha", custoBase: 1.1, estoqueMinimo: 30, prazoEntregaDias: 10, gatilhoCompra: 55, lote: 150 },
-  { chave: "tintaImp", nome: "Tinta corante para impressora (refil)", categoria: "Tinta", unidade: "ml", custoBase: 0.25, estoqueMinimo: 250, prazoEntregaDias: 7, gatilhoCompra: 400, lote: 1000 },
-  { chave: "elastico", nome: "Elástico de fechamento", categoria: "Acabamento", unidade: "un", custoBase: 0.4, estoqueMinimo: 20, prazoEntregaDias: 12, gatilhoCompra: 35, lote: 100 },
+  { chave: "tintaImp", nome: "Tinta corante para impressora (refil)", categoria: "Tinta", unidade: "ml", custoBase: 0.25, estoqueMinimo: 250, prazoEntregaDias: 7, gatilhoCompra: 400, lote: 1000, validadeDias: 240 },
+  { chave: "elastico", nome: "Elástico de fechamento", categoria: "Acabamento", unidade: "un", custoBase: 0.4, estoqueMinimo: 20, prazoEntregaDias: 12, gatilhoCompra: 35, lote: 100, semCompraUltimosDias: 25, inventarioFinal: 0 },
 ];
 
 type ProdutoSeed = {
@@ -171,6 +173,7 @@ type MovSim = {
   custoUnitario: number;
   motivo: string;
   data: Date;
+  validade?: Date;
   pedido?: number; // índice do pedido simulado
 };
 type PedidoSim = {
@@ -198,22 +201,24 @@ const insumoPorChave = new Map(INSUMOS.map((i) => [i.chave, i]));
 const custoDaCompra = (i: InsumoSeed, dia: number) =>
   arredondarCusto(i.custoBase * (1 + 0.08 * ((dia + DIAS_SIMULADOS) / 365)) * (0.96 + aleatorio() * 0.08));
 
-function registrar(chave: string, tipo: TipoMovimentacao, quantidade: number, data: Date, motivo: string, custoEntrada?: number, pedido?: number) {
+function registrar(chave: string, tipo: TipoMovimentacao, quantidade: number, data: Date, motivo: string, custoEntrada?: number, pedido?: number, validade?: Date) {
   const e = estado.get(chave)!;
   const qtd = arredondarQtd(quantidade);
   if (tipo === "ENTRADA") e.custo = custoMedioPonderado(e.saldo, e.custo, qtd, custoEntrada!);
   e.saldo = aplicarMovimento(e.saldo, tipo, qtd); // lança se ficar negativo
-  movs.push({ insumo: chave, tipo, quantidade: qtd, custoUnitario: tipo === "ENTRADA" ? custoEntrada! : e.custo, motivo, data, pedido });
+  movs.push({ insumo: chave, tipo, quantidade: qtd, custoUnitario: tipo === "ENTRADA" ? custoEntrada! : e.custo, motivo, data, pedido, validade });
 }
 
 function comprar(i: InsumoSeed, dia: number, motivo = "Compra de reposição") {
-  registrar(i.chave, "ENTRADA", i.lote, diaRelativo(dia, 9), motivo, custoDaCompra(i, dia));
+  const validade = i.validadeDias ? diaRelativo(dia + i.validadeDias, 12) : undefined;
+  registrar(i.chave, "ENTRADA", i.lote, diaRelativo(dia, 9), motivo, custoDaCompra(i, dia), undefined, validade);
 }
 
 // Estoque inicial: uma compra de abertura para cada insumo.
 for (const i of INSUMOS) {
   estado.set(i.chave, { saldo: 0, custo: 0 });
-  registrar(i.chave, "ENTRADA", i.lote, diaRelativo(-DIAS_SIMULADOS - 1, 9), "Estoque inicial", custoDaCompra(i, -DIAS_SIMULADOS));
+  const validade = i.validadeDias ? diaRelativo(-DIAS_SIMULADOS - 1 + i.validadeDias, 12) : undefined;
+  registrar(i.chave, "ENTRADA", i.lote, diaRelativo(-DIAS_SIMULADOS - 1, 9), "Estoque inicial", custoDaCompra(i, -DIAS_SIMULADOS), undefined, validade);
 }
 
 /** Necessidade total de insumos para um pedido, já com perda. */
@@ -330,6 +335,10 @@ if (idxCancelar >= 0) {
   pedidos[idxCancelar].status = "CANCELADO";
 }
 
+// O último lote de tinta corante veio com validade curta: vence antes de ser todo usado.
+const ultimaTinta = movs.findLast((m) => m.insumo === "tintaImp" && m.tipo === "ENTRADA");
+if (ultimaTinta) ultimaTinta.validade = diaRelativo(12, 12);
+
 // ---------------------------------------------------------------------------
 // Gravação
 // ---------------------------------------------------------------------------
@@ -407,6 +416,7 @@ async function main() {
       custoTotal: arredondarDinheiro(Math.abs(m.quantidade) * m.custoUnitario),
       motivo: m.pedido !== undefined ? `${m.motivo} #${idPedido[m.pedido]}` : m.motivo,
       data: m.data,
+      validade: m.validade ?? null,
       pedidoId: m.pedido !== undefined ? idPedido[m.pedido] : null,
     })),
   });

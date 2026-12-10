@@ -1,77 +1,92 @@
-import { GraficoGanhosGastos, GraficoResultado } from "@/components/graficos/GraficoFinanceiro";
-import { moeda, numero } from "@/lib/formatacao";
+import Link from "next/link";
+import { GraficoGanhosGastos } from "@/components/graficos/GraficoFinanceiro";
+import { moeda, numero, percentual } from "@/lib/formatacao";
+import type { Sugestao } from "@/lib/regras/vendas";
 import { resumoFinanceiro } from "@/services/financeiro";
 
 export const dynamic = "force-dynamic";
 
+const ESTILO: Record<Sugestao["tipo"], { rotulo: string; classe: string }> = {
+  AUMENTAR: { rotulo: "Subir preço", classe: "bg-red-50 text-red-800 ring-red-200" },
+  PROMOCAO: { rotulo: "Promoção", classe: "bg-sky-50 text-sky-800 ring-sky-200" },
+  REAJUSTE: { rotulo: "Reajustar", classe: "bg-amber-50 text-amber-900 ring-amber-200" },
+  MANTER: { rotulo: "Manter", classe: "bg-slate-50 text-slate-600 ring-slate-200" },
+};
+
+function acao(s: Sugestao) {
+  if (s.tipo === "AUMENTAR") return `para ${moeda(s.preco)}`;
+  if (s.tipo === "PROMOCAO") return `até ${percentual(s.desconto)} off (${moeda(s.preco)})`;
+  if (s.tipo === "REAJUSTE") return `teste ${moeda(s.preco)} (+5%)`;
+  return "";
+}
+
 export default async function FinanceiroPage() {
   const { resumo, totais, vendas } = await resumoFinanceiro();
-  const mesAtual = resumo[resumo.length - 1];
 
   const cards = [
-    { rotulo: "Ganhos — 12 meses", valor: moeda(totais.ganhos), detalhe: `${numero(vendas)} pedidos concluídos` },
-    { rotulo: "Gastos — 12 meses", valor: moeda(totais.gastos), detalhe: "compras de insumos" },
-    { rotulo: "Resultado — 12 meses", valor: moeda(totais.resultado), negativo: totais.resultado < 0 },
-    { rotulo: `Resultado — ${mesAtual.rotulo}`, valor: moeda(mesAtual.resultado), detalhe: "mês atual (parcial)", negativo: mesAtual.resultado < 0 },
+    { rotulo: "Receitas", valor: moeda(totais.ganhos) },
+    { rotulo: "Despesas", valor: moeda(totais.gastos) },
+    { rotulo: "Resultado", valor: moeda(totais.resultado), negativo: totais.resultado < 0 },
   ];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="titulo">Financeiro</h1>
-        <p className="text-sm text-slate-500">
-          Ganhos = pedidos concluídos (pela data de conclusão). Gastos = compras de insumos. Visão de caixa simples: não inclui custos fixos.
-        </p>
-      </div>
+      <h1 className="titulo">Financeiro</h1>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {cards.map((c) => (
-          <div key={c.rotulo} className="cartao">
-            <p className="text-sm text-slate-500">{c.rotulo}</p>
-            <p className={`text-xl font-semibold ${c.negativo ? "text-red-700" : ""}`}>{c.valor}</p>
-            {c.detalhe && <p className="text-xs text-slate-500">{c.detalhe}</p>}
-          </div>
-        ))}
-      </div>
-
-      <section className="cartao space-y-2">
-        <h2 className="font-semibold">Ganhos × gastos — últimos 12 meses</h2>
+      <section className="cartao space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+          <h2 className="secao">Receitas × despesas · 12 meses</h2>
+          <dl className="flex flex-wrap gap-x-6 text-sm">
+            {cards.map((c) => (
+              <div key={c.rotulo} className="flex gap-1.5">
+                <dt className="text-slate-500">{c.rotulo}</dt>
+                <dd className={`font-semibold tabular-nums ${c.negativo ? "text-red-700" : "text-tinta"}`}>{c.valor}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
         <GraficoGanhosGastos dados={resumo} />
       </section>
 
-      <section className="cartao space-y-2">
-        <h2 className="font-semibold">Resultado mensal</h2>
-        <GraficoResultado dados={resumo} />
-      </section>
-
-      <section className="cartao overflow-x-auto p-0">
-        <table className="tabela">
+      <section className="cartao overflow-x-auto p-0 pt-4">
+        <h2 className="secao px-4">Produtos mais vendidos · 12 meses</h2>
+        <table className="tabela mt-3">
           <thead>
             <tr>
-              <th>Mês</th>
-              <th className="num">Ganhos</th>
-              <th className="num">Gastos</th>
-              <th className="num">Resultado</th>
+              <th>Produto</th>
+              <th className="num">Unidades</th>
+              <th className="num">Receita</th>
+              <th className="num" title="Últimos 3 meses contra os mesmos meses do ano anterior">Vendas vs ano anterior</th>
+              <th className="num">Margem</th>
+              <th>Sugestão</th>
             </tr>
           </thead>
           <tbody>
-            {[...resumo].reverse().map((m) => (
-              <tr key={m.mes}>
-                <td>{m.rotulo}</td>
-                <td className="num">{moeda(m.ganhos)}</td>
-                <td className="num">{moeda(m.gastos)}</td>
-                <td className={`num font-medium ${m.resultado < 0 ? "text-red-700" : ""}`}>{moeda(m.resultado)}</td>
-              </tr>
-            ))}
+            {vendas.map((v) => {
+              const e = ESTILO[v.sugestao.tipo];
+              return (
+                <tr key={v.id}>
+                  <td>
+                    <Link href={`/produtos/${v.id}`} className="font-medium text-tinta hover:underline">{v.nome}</Link>
+                  </td>
+                  <td className="num">{numero(v.unidades)}</td>
+                  <td className="num">{moeda(v.receita)}</td>
+                  <td className={`num ${v.variacao !== null && v.variacao < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                    {v.variacao === null ? "—" : `${v.variacao > 0 ? "+" : ""}${percentual(v.variacao)}`}
+                  </td>
+                  <td className={`num ${v.sugestao.tipo === "AUMENTAR" ? "font-semibold text-red-700" : ""}`}>
+                    {v.margemReal === null ? "—" : percentual(v.margemReal)}
+                    <span className="text-xs text-slate-400"> / {percentual(v.margemAlvo)}</span>
+                  </td>
+                  <td className="min-w-56">
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${e.classe}`}>{e.rotulo}</span>{" "}
+                    <span className="text-sm">{acao(v.sugestao)}</span>
+                    <p className="text-xs text-slate-500">{v.sugestao.motivo}</p>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
-          <tfoot>
-            <tr className="font-semibold">
-              <td className="px-3 py-2">Total</td>
-              <td className="num px-3 py-2">{moeda(totais.ganhos)}</td>
-              <td className="num px-3 py-2">{moeda(totais.gastos)}</td>
-              <td className={`num px-3 py-2 ${totais.resultado < 0 ? "text-red-700" : ""}`}>{moeda(totais.resultado)}</td>
-            </tr>
-          </tfoot>
         </table>
       </section>
     </div>

@@ -39,6 +39,8 @@ model Movimentacao {
   custoTotal    Float
   motivo        String?
   data          DateTime @default(now())
+  // Só em ENTRADA: cada compra é um lote com sua validade (nula = não vence).
+  validade      DateTime?
   pedidoId      Int?
   insumo        Insumo   @relation(fields: [insumoId], references: [id])
   pedido        Pedido?  @relation(fields: [pedidoId], references: [id])

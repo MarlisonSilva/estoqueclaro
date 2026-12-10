@@ -85,6 +85,11 @@ export function FormMovimentacao({ insumos, insumoInicial }: { insumos: InsumoOp
             <input {...attrs("custoUnitario")} inputMode="decimal" defaultValue={dv("custoUnitario")} required />
           </Campo>
         )}
+        {tipo === "ENTRADA" && (
+          <Campo nome="validade" rotulo="Validade do lote" erro={e.validade} ajuda="Vazio se não vence">
+            <input {...attrs("validade")} type="date" defaultValue={dv("validade")} />
+          </Campo>
+        )}
         <Campo nome="data" rotulo="Data" erro={e.data}>
           <input {...attrs("data")} type="date" defaultValue={dv("data") ?? paraInputData(new Date())} />
         </Campo>
