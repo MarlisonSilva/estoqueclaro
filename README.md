@@ -102,8 +102,8 @@ perda da ficha técnica), portanto o histórico é consistente.
 | **Insumos** (`/insumos`) | Cadastro com busca e filtro por categoria; ficha do insumo com histórico e lançamento rápido |
 | **Movimentações** (`/movimentacoes`) | Lançar entrada, saída, perda e inventário; histórico filtrável por insumo, tipo e período |
 | **Fichas técnicas** (`/produtos`) | Custo real, perda, preço sugerido e margem real de cada produto; editor da composição |
-| **Pedidos** (`/pedidos`) | Registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
-| **Previsão** (`/previsao`) | Previsão de consumo mensal por média móvel (k = 2, 3, 4): gráfico com linhas selecionáveis (consumo real, ajustes k = 2, 3, 4 e previsão), erros (EQM, RQEM, EAM, EPAM) e compra sugerida para o próximo mês |
+| **Pedidos** (`/pedidos`) | Pendentes por padrão (concluídos e cancelados pelo filtro); registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
+| **Previsão** (`/previsao`) | Previsão de consumo mensal por média móvel (k = 2, 3, 4): gráfico com linhas selecionáveis (consumo real, ajustes k = 2, 3, 4 e previsão), compra sugerida em destaque; erros (EQM, RQEM, EAM, EPAM) e fórmula em "Como calculamos" |
 | **Financeiro** (`/financeiro`) | Ganhos × gastos dos últimos 12 meses, resultado mensal e tabela |
 
 ## Estrutura de pastas

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormInsumo } from "@/components/FormInsumo";
 import { FormMovimentacao } from "@/components/FormMovimentacao";
+import { Semaforo } from "@/components/Semaforo";
 import { TabelaMovimentacoes } from "@/components/TabelaMovimentacoes";
 import { moeda, numero } from "@/lib/formatacao";
+import { analisarEstoque } from "@/services/alertas";
 import { listarCategorias, obterInsumo } from "@/services/insumos";
 import { atualizarInsumoAction, excluirInsumoAction, reativarInsumoAction } from "../actions";
 
@@ -12,20 +14,15 @@ export const dynamic = "force-dynamic";
 export default async function InsumoPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const [insumo, categorias] = await Promise.all([obterInsumo(id), listarCategorias()]);
+  const [insumo, categorias, alertas] = await Promise.all([obterInsumo(id), listarCategorias(), analisarEstoque()]);
   if (!insumo) notFound();
+  // Insumo inativo não entra nos alertas.
+  const alerta = alertas.find((a) => a.id === id);
 
   // Só os campos que os formulários (client components) precisam.
   const opcao = { id: insumo.id, nome: insumo.nome, unidade: insumo.unidade, quantidadeEstoque: insumo.quantidadeEstoque, custoUnitario: insumo.custoUnitario };
   const dados = { nome: insumo.nome, categoria: insumo.categoria, unidade: insumo.unidade, estoqueMinimo: insumo.estoqueMinimo, prazoEntregaDias: insumo.prazoEntregaDias };
   const usado = insumo._count.movimentacoes > 0 || insumo.fichaItens.length > 0;
-  const resumo = [
-    { rotulo: "Saldo", valor: `${numero(insumo.quantidadeEstoque)} ${insumo.unidade}`, alerta: insumo.quantidadeEstoque < insumo.estoqueMinimo },
-    { rotulo: "Mínimo", valor: `${numero(insumo.estoqueMinimo)} ${insumo.unidade}` },
-    { rotulo: "Custo médio", valor: moeda(insumo.custoUnitario) },
-    { rotulo: "Valor em estoque", valor: moeda(insumo.quantidadeEstoque * insumo.custoUnitario) },
-  ];
-
   return (
     <div className="space-y-6">
       <Link href="/insumos" className="text-sm text-slate-500 hover:underline">
@@ -49,14 +46,46 @@ export default async function InsumoPage({ params }: { params: Promise<{ id: str
         )}
       </div>
 
+      {/* O que decidir sobre este insumo: situação, quanto dura e quanto comprar. */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {resumo.map((r) => (
-          <div key={r.rotulo} className="cartao">
-            <p className="text-sm text-slate-500">{r.rotulo}</p>
-            <p className={`text-xl font-semibold ${r.alerta ? "text-red-600" : ""}`}>{r.valor}</p>
+        {alerta && (
+          <div className="cartao">
+            <p className="text-sm text-slate-500">Situação</p>
+            <p className="my-1">
+              <Semaforo cor={alerta.semaforo} />
+            </p>
+            <p className="text-xs text-slate-500">{alerta.motivo}</p>
           </div>
-        ))}
+        )}
+        <div className="cartao">
+          <p className="text-sm text-slate-500">Saldo</p>
+          <p className={`text-xl font-semibold ${insumo.quantidadeEstoque < insumo.estoqueMinimo ? "text-red-600" : ""}`}>
+            {numero(insumo.quantidadeEstoque)} {insumo.unidade}
+          </p>
+          <p className="text-xs text-slate-500">mínimo {numero(insumo.estoqueMinimo)} {insumo.unidade}</p>
+        </div>
+        {alerta && (
+          <>
+            <div className="cartao">
+              <p className="text-sm text-slate-500">Dias restantes</p>
+              <p className="text-xl font-semibold">
+                {Number.isFinite(alerta.diasRestantes) ? numero(Math.round(alerta.diasRestantes * 10) / 10) : "sem consumo"}
+              </p>
+              <p className="text-xs text-slate-500">entrega leva {insumo.prazoEntregaDias} dias</p>
+            </div>
+            <div className="cartao">
+              <p className="text-sm text-slate-500">Comprar</p>
+              <p className="text-xl font-semibold">
+                {alerta.quantidadeSugerida > 0 ? `${numero(alerta.quantidadeSugerida)} ${insumo.unidade}` : "nada agora"}
+              </p>
+              {alerta.custoSugerido > 0 && <p className="text-xs text-slate-500">cerca de {moeda(alerta.custoSugerido)}</p>}
+            </div>
+          </>
+        )}
       </div>
+      <p className="text-sm text-slate-500">
+        Custo médio {moeda(insumo.custoUnitario)} · valor em estoque {moeda(insumo.quantidadeEstoque * insumo.custoUnitario)}
+      </p>
 
       {insumo.ativo && (
         <section className="cartao space-y-3">
@@ -65,10 +94,12 @@ export default async function InsumoPage({ params }: { params: Promise<{ id: str
         </section>
       )}
 
-      <section className="cartao space-y-3">
-        <h2 className="font-semibold">Dados do insumo</h2>
-        <FormInsumo action={atualizarInsumoAction.bind(null, id)} valores={dados} categorias={categorias} unidadeTravada={usado} />
-      </section>
+      <details className="cartao">
+        <summary className="cursor-pointer font-semibold">Editar dados do insumo</summary>
+        <div className="mt-4">
+          <FormInsumo action={atualizarInsumoAction.bind(null, id)} valores={dados} categorias={categorias} unidadeTravada={usado} />
+        </div>
+      </details>
 
       {insumo.fichaItens.length > 0 && (
         <section className="cartao space-y-2">

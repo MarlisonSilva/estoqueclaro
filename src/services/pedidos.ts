@@ -10,6 +10,7 @@ import {
   estornaEstoque,
   necessidadeInsumos,
   quantidadesAEstornar,
+  STATUS_ABERTOS,
   transicaoPermitida,
   verificarFaltas,
   type Falta,
@@ -113,12 +114,13 @@ export function mudarStatusPedido(id: number, novo: StatusPedido) {
   });
 }
 
+/** `status`: um status, "ABERTOS" (os que ainda mudam) ou "TODOS"/vazio. */
 export type FiltroPedidos = { id?: number; status?: string; produtoId?: number; cliente?: string };
 
 export async function listarPedidos(f: FiltroPedidos = {}) {
   const where: Prisma.PedidoWhereInput = {
     id: f.id,
-    status: f.status || undefined,
+    status: f.status === "ABERTOS" ? { in: STATUS_ABERTOS } : f.status === "TODOS" ? undefined : f.status || undefined,
     produtoId: f.produtoId,
     cliente: f.cliente ? { contains: f.cliente, mode: "insensitive" } : undefined,
   };
