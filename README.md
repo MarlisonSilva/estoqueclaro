@@ -98,7 +98,7 @@ perda da ficha técnica), portanto o histórico é consistente.
 | Tela | O que faz |
 |---|---|
 | **Painel** (`/`) | Valor em estoque, pedidos em produção e insumos monitorados; gráfico "quando cada insumo acaba × prazo de entrega" (acabou, crítico, comprar) com a compra sugerida; lotes que vencem antes de acabar; margem real por produto |
-| **Pedidos** (`/pedidos`) | Registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
+| **Pedidos** (`/pedidos`) | Pendentes por padrão (concluídos e cancelados pelo filtro); registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
 | **Insumos** (`/insumos`) | Lista com situação; no detalhe: quando acaba e até quando comprar (previsão), gráfico de consumo mensal, lançamento de movimentação (com validade do lote) e histórico |
 | **Produtos** (`/produtos`) | Custo, preço, preço para a meta e margem; no detalhe, a ficha técnica (composição) |
 | **Financeiro** (`/financeiro`) | Receitas × despesas dos últimos 12 meses; produtos mais vendidos com variação de vendas e sugestão de preço (subir, promoção, reajuste) |
