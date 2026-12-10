@@ -35,71 +35,80 @@ export default async function PrevisaoPage({ searchParams }: { searchParams: Pro
 
       {previsao && escolhido && (
         <>
-          <section className="cartao space-y-2">
-            <h2 className="font-semibold">Consumo mensal ({escolhido.unidade})</h2>
-            <GraficoPrevisao dados={previsao.grafico} unidade={escolhido.unidade} melhorK={previsao.melhorK} />
-          </section>
-
-          <section className="cartao overflow-x-auto p-0">
-            <table className="tabela">
-              <thead>
-                <tr>
-                  <th>k</th>
-                  <th className="num">EQM</th>
-                  <th className="num">RQEM</th>
-                  <th className="num">EAM</th>
-                  <th className="num">EPAM</th>
-                  <th className="num">Meses avaliados</th>
-                </tr>
-              </thead>
-              <tbody>
-                {KS.map((k, i) => {
-                  const e = previsao.erros[i];
-                  const melhor = previsao.melhorK === k;
-                  return (
-                    <tr key={k} className={melhor ? "bg-emerald-50 font-semibold" : ""}>
-                      <td>{k} meses{melhor && " (menor EQM)"}</td>
-                      <td className="num">{e ? numero(e.eqm) : "—"}</td>
-                      <td className="num">{e ? numero(e.rqem) : "—"}</td>
-                      <td className="num">{e ? numero(e.eam) : "—"}</td>
-                      <td className="num">{e?.epam != null ? percentual(e.epam) : "—"}</td>
-                      <td className="num">{e?.n ?? 0}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <p className="px-3 py-2 text-xs text-slate-500">
-              Os três k são comparados nos mesmos meses (do 5º em diante). O EPAM ignora meses sem consumo.
-            </p>
-          </section>
-
-          <section className="cartao space-y-2">
-            <h2 className="font-semibold">Decisão de compra</h2>
+          {/* A resposta vem primeiro; o método fica recolhido no fim. */}
+          <section className="cartao space-y-1">
+            <h2 className="secao">Compra sugerida{previsao.decisao && ` para ${previsao.decisao.rotulo}`}</h2>
             {previsao.decisao ? (
               <>
-                <p className="font-mono text-sm">{previsao.decisao.equacao}</p>
-                <ul className="list-inside list-disc text-sm text-slate-700">
-                  <li>Previsão de {previsao.decisao.rotulo}: <strong>{numero(previsao.decisao.previsao)} {escolhido.unidade}</strong></li>
-                  <li>
-                    Margem de segurança: {numero(previsao.decisao.z)} × RQEM ({numero(previsao.decisao.rqem)}) ={" "}
-                    <strong>{numero(previsao.decisao.margem)} {escolhido.unidade}</strong>
-                  </li>
-                  <li>Estoque mínimo: {numero(previsao.decisao.estoqueMinimo)} · Saldo atual: {numero(previsao.decisao.saldo)} {escolhido.unidade}</li>
-                </ul>
-                <p className="text-lg">
-                  Compra sugerida:{" "}
-                  <strong>{numero(previsao.decisao.compra)} {escolhido.unidade}</strong>
-                  {" "}({moeda(previsao.decisao.compra * escolhido.custoUnitario)} pelo custo médio)
+                <p className="text-4xl font-bold tracking-tight text-tinta tabular-nums">
+                  {numero(previsao.decisao.compra)} {escolhido.unidade}
                 </p>
-                <p className="text-xs text-slate-500">
-                  compra = previsão + z × RQEM + estoque mínimo − saldo, arredondada para cima e nunca negativa.
+                <p className="text-sm text-slate-600">
+                  {moeda(previsao.decisao.compra * escolhido.custoUnitario)} pelo custo médio · consumo previsto de{" "}
+                  {numero(previsao.decisao.previsao)} {escolhido.unidade} · saldo atual de {numero(previsao.decisao.saldo)} {escolhido.unidade}
                 </p>
               </>
             ) : (
               <p className="text-sm text-slate-500">Histórico insuficiente: são necessários pelo menos 5 meses completos.</p>
             )}
           </section>
+
+          <section className="cartao space-y-2">
+            <h2 className="font-semibold">Consumo mensal ({escolhido.unidade})</h2>
+            <GraficoPrevisao dados={previsao.grafico} unidade={escolhido.unidade} melhorK={previsao.melhorK} />
+          </section>
+
+          <details className="cartao">
+            <summary className="cursor-pointer font-semibold">Como calculamos</summary>
+            <div className="mt-4 space-y-4">
+              {previsao.decisao && (
+                <div className="space-y-2">
+                  <p className="font-mono text-sm">{previsao.decisao.equacao}</p>
+                  <ul className="list-inside list-disc text-sm text-slate-700">
+                    <li>
+                      Margem de segurança: {numero(previsao.decisao.z)} × RQEM ({numero(previsao.decisao.rqem)}) ={" "}
+                      <strong>{numero(previsao.decisao.margem)} {escolhido.unidade}</strong>
+                    </li>
+                    <li>Estoque mínimo: {numero(previsao.decisao.estoqueMinimo)} {escolhido.unidade}</li>
+                    <li>Compra = previsão + margem de segurança + estoque mínimo − saldo, arredondada para cima e nunca negativa.</li>
+                  </ul>
+                </div>
+              )}
+              <div className="overflow-x-auto">
+                <table className="tabela">
+                  <thead>
+                    <tr>
+                      <th>k</th>
+                      <th className="num">EQM</th>
+                      <th className="num">RQEM</th>
+                      <th className="num">EAM</th>
+                      <th className="num">EPAM</th>
+                      <th className="num">Meses avaliados</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {KS.map((k, i) => {
+                      const e = previsao.erros[i];
+                      const melhor = previsao.melhorK === k;
+                      return (
+                        <tr key={k} className={melhor ? "bg-emerald-50 font-semibold" : ""}>
+                          <td>{k} meses{melhor && " (menor EQM)"}</td>
+                          <td className="num">{e ? numero(e.eqm) : "—"}</td>
+                          <td className="num">{e ? numero(e.rqem) : "—"}</td>
+                          <td className="num">{e ? numero(e.eam) : "—"}</td>
+                          <td className="num">{e?.epam != null ? percentual(e.epam) : "—"}</td>
+                          <td className="num">{e?.n ?? 0}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-slate-500">
+                Os três k são comparados nos mesmos meses (do 5º em diante). O EPAM ignora meses sem consumo.
+              </p>
+            </div>
+          </details>
         </>
       )}
     </div>

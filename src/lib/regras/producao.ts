@@ -13,6 +13,9 @@ const TRANSICOES: Record<StatusPedido, StatusPedido[]> = {
   CANCELADO: [],
 };
 
+/** Pedidos que ainda pedem ação. */
+export const STATUS_ABERTOS = STATUS_PEDIDO.filter((s) => TRANSICOES[s].length > 0);
+
 export const proximosStatus = (de: StatusPedido) => TRANSICOES[de];
 export const transicaoPermitida = (de: StatusPedido, para: StatusPedido) => TRANSICOES[de].includes(para);
 

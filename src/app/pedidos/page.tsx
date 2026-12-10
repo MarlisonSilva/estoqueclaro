@@ -24,8 +24,10 @@ const idValido = (v?: string) => (v && Number.isInteger(Number(v)) ? Number(v) :
 export default async function PedidosPage({ searchParams }: Props) {
   const f = await searchParams;
   const id = idValido(f.id);
+  // Sem filtro, só o que ainda pede ação. O link de um pedido específico mostra qualquer status.
+  const status = f.status ?? (id ? "TODOS" : "ABERTOS");
   const [{ itens, total }, produtos, movsPedido] = await Promise.all([
-    listarPedidos({ id, status: f.status, produtoId: idValido(f.produto), cliente: f.cliente }),
+    listarPedidos({ id, status, produtoId: idValido(f.produto), cliente: f.cliente }),
     listarProdutosComAnalise(),
     id ? listarMovimentacoesDoPedido(id) : Promise.resolve([]),
   ]);
@@ -34,9 +36,9 @@ export default async function PedidosPage({ searchParams }: Props) {
     <div className="space-y-6">
       <h1 className="titulo">Pedidos</h1>
 
-      <details className="cartao" open={!id && !f.status}>
-        <summary className="cursor-pointer font-semibold">Novo pedido</summary>
-        <div className="mt-4">
+      <details>
+        <summary className="btn-primario w-fit cursor-pointer list-none">+ Novo pedido</summary>
+        <div className="cartao mt-3">
           <FormPedido produtos={produtos.map((p) => ({ id: p.id, nome: p.nome, preco: p.analise.precoPraticado }))} />
         </div>
       </details>
@@ -44,8 +46,9 @@ export default async function PedidosPage({ searchParams }: Props) {
       <form className="cartao grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
         <div>
           <label htmlFor="f-status" className="rotulo">Status</label>
-          <select id="f-status" name="status" defaultValue={f.status ?? ""} className="campo">
-            <option value="">Todos</option>
+          <select key={status} id="f-status" name="status" defaultValue={status} className="campo">
+            <option value="ABERTOS">Pendentes</option>
+            <option value="TODOS">Todos</option>
             {STATUS_PEDIDO.map((s) => (
               <option key={s} value={s}>{ROTULO_STATUS[s]}</option>
             ))}
@@ -66,7 +69,7 @@ export default async function PedidosPage({ searchParams }: Props) {
         </div>
         <div className="flex gap-2">
           <button className="btn-secundario">Filtrar</button>
-          {(id || f.status || f.produto || f.cliente) && (
+          {(id || status !== "ABERTOS" || f.produto || f.cliente) && (
             <Link href="/pedidos" className="btn-secundario">Limpar</Link>
           )}
         </div>
@@ -74,7 +77,7 @@ export default async function PedidosPage({ searchParams }: Props) {
 
       <div className="cartao p-0">
         <p className="px-4 pt-3 text-sm text-slate-500">
-          {total > itens.length ? `Mostrando os ${numero(itens.length)} mais recentes de ${numero(total)}.` : `${numero(total)} pedidos.`}
+          {total > itens.length ? `Mostrando os ${numero(itens.length)} mais recentes de ${numero(total)}.` : `${numero(total)} ${status === "ABERTOS" ? "pedidos pendentes" : "pedidos"}.`}
         </p>
         <div className="overflow-x-auto">
           <table className="tabela">
