@@ -19,6 +19,12 @@ const dataOpcional = z.preprocess(
     .optional(),
 );
 
+// Validade do lote: pode ser futura; vazia = não vence.
+const validadeOpcional = z.preprocess(
+  (v) => (typeof v === "string" && v ? dataNaLoja(v, 12) : undefined),
+  z.date({ invalid_type_error: "Data inválida" }).refine((d) => !isNaN(d.getTime()), "Data inválida").optional(),
+);
+
 /**
  * Movimentação manual. Para AJUSTE o gestor informa a quantidade CONTADA no inventário;
  * o service calcula a diferença para o saldo atual.
@@ -29,6 +35,7 @@ export const movimentacaoSchema = z.discriminatedUnion("tipo", [
     insumoId: z.coerce.number().int().positive("Escolha o insumo"),
     quantidade: numeroBR().pipe(z.number().min(0.001, "Mínimo 0,001")),
     custoUnitario: numeroBR().pipe(z.number().min(0, "Não pode ser negativo")),
+    validade: validadeOpcional,
     motivo: textoOpcional(200),
     data: dataOpcional,
   }),

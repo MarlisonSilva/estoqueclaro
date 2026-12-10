@@ -8,7 +8,7 @@ import { pedidoSchema, statusSchema } from "@/lib/validacao/pedido";
 import { criarPedido, mudarStatusPedido } from "@/services/pedidos";
 
 function revalidar() {
-  for (const p of ["/pedidos", "/", "/alertas", "/financeiro", "/movimentacoes"]) revalidatePath(p);
+  for (const p of ["/pedidos", "/", "/financeiro", "/movimentacoes"]) revalidatePath(p);
   revalidatePath("/insumos", "layout");
 }
 

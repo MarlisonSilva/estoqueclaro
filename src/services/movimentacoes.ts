@@ -23,6 +23,8 @@ export type NovaMovimentacao = {
   custoUnitario?: number;
   motivo?: string;
   data?: Date;
+  /** Só em ENTRADA: validade do lote comprado. */
+  validade?: Date;
   pedidoId?: number;
 };
 
@@ -73,6 +75,7 @@ export async function registrarMovimentacaoTx(tx: Tx, dados: NovaMovimentacao) {
       custoTotal: arredondarDinheiro(Math.abs(dados.quantidade) * custoMovimento),
       motivo: dados.motivo,
       data: dados.data ?? new Date(),
+      validade: dados.tipo === "ENTRADA" ? dados.validade : undefined,
       pedidoId: dados.pedidoId,
     },
   });

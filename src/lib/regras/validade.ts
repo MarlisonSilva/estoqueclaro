@@ -1,0 +1,49 @@
+// Validade por lote. Cada ENTRADA é um lote; o consumo sai do lote mais antigo (FIFO).
+// shortcut: FIFO é suposto, não registrado (a baixa não diz de qual lote saiu). Se a loja passar a escolher lote na baixa, gravar o lote na saída.
+
+const DIA = 86400000;
+/** Folga de erro da previsão: alerta mesmo se o lote acabar até 7 dias antes de vencer. */
+export const MARGEM_VALIDADE_DIAS = 7;
+
+export type Lote = { data: Date; validade: Date | null; quantidade: number };
+
+/**
+ * Lotes que ainda estão no estoque, do mais antigo ao mais novo.
+ * Com FIFO, o saldo atual é formado pelas compras mais recentes.
+ */
+export function lotesEmEstoque(entradas: Lote[], saldo: number): Lote[] {
+  const recentes = [...entradas].sort((a, b) => b.data.getTime() - a.data.getTime());
+  const lotes: Lote[] = [];
+  let falta = saldo;
+  for (const e of recentes) {
+    if (falta <= 0) break;
+    const q = Math.min(e.quantidade, falta);
+    lotes.push({ ...e, quantidade: q });
+    falta -= q;
+  }
+  return lotes.reverse();
+}
+
+export type RiscoValidade = {
+  validade: Date;
+  quantidade: number;
+  /** Quando o lote termina de ser consumido no ritmo atual (null = sem consumo). */
+  acabaEm: Date | null;
+  vencido: boolean;
+};
+
+/** Lotes com validade ≤ dia em que o lote acaba + margem. Sem consumo, todo lote com validade está em risco. */
+export function lotesEmRisco(lotes: Lote[], consumoDiario: number, hoje: Date, margemDias = MARGEM_VALIDADE_DIAS): RiscoValidade[] {
+  const riscos: RiscoValidade[] = [];
+  let acumulado = 0;
+  for (const l of lotes) {
+    acumulado += l.quantidade;
+    if (!l.validade) continue;
+    const acabaEm = consumoDiario > 0 ? new Date(hoje.getTime() + (acumulado / consumoDiario) * DIA) : null;
+    const limite = acabaEm ? acabaEm.getTime() + margemDias * DIA : Infinity;
+    if (l.validade.getTime() <= limite) {
+      riscos.push({ validade: l.validade, quantidade: l.quantidade, acabaEm, vencido: l.validade.getTime() < hoje.getTime() });
+    }
+  }
+  return riscos;
+}

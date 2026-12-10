@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Semaforo } from "@/components/Semaforo";
 import { moeda, numero } from "@/lib/formatacao";
+import { analisarEstoque } from "@/services/alertas";
 import { listarCategorias, listarInsumos } from "@/services/insumos";
 
 export const dynamic = "force-dynamic";
@@ -8,19 +10,24 @@ type Props = { searchParams: Promise<{ busca?: string; categoria?: string; inati
 
 export default async function InsumosPage({ searchParams }: Props) {
   const f = await searchParams;
-  const [insumos, categorias] = await Promise.all([
+  const [insumos, categorias, alertas] = await Promise.all([
     listarInsumos({ busca: f.busca, categoria: f.categoria, inativos: f.inativos === "1" }),
     listarCategorias(),
+    analisarEstoque(),
   ]);
+  const situacao = new Map(alertas.map((a) => [a.id, a.semaforo]));
   const valorTotal = insumos.reduce((s, i) => s + i.quantidadeEstoque * i.custoUnitario, 0);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="titulo">Insumos</h1>
-        <Link href="/insumos/novo" className="btn-primario">
-          Novo insumo
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/movimentacoes" className="link-acao">Histórico de movimentações</Link>
+          <Link href="/insumos/novo" className="btn-primario">
+            Novo insumo
+          </Link>
+        </div>
       </div>
 
       {/* Filtros via GET: funcionam sem JavaScript e ficam na URL. */}
@@ -49,17 +56,15 @@ export default async function InsumosPage({ searchParams }: Props) {
           <thead>
             <tr>
               <th>Nome</th>
-              <th>Categoria</th>
+              <th>Situação</th>
               <th className="num">Saldo</th>
-              <th className="num">Mínimo</th>
               <th className="num">Custo unit.</th>
               <th className="num">Valor em estoque</th>
-              <th className="num">Prazo</th>
             </tr>
           </thead>
           <tbody>
             {insumos.map((i) => {
-              const abaixo = i.quantidadeEstoque < i.estoqueMinimo;
+              const cor = situacao.get(i.id);
               return (
                 <tr key={i.id} className={i.ativo ? "" : "opacity-50"}>
                   <td>
@@ -68,20 +73,18 @@ export default async function InsumosPage({ searchParams }: Props) {
                     </Link>
                     {!i.ativo && <span className="ml-2 text-xs text-slate-500">(inativo)</span>}
                   </td>
-                  <td>{i.categoria}</td>
-                  <td className={`num ${abaixo ? "font-semibold text-red-600" : ""}`} title={abaixo ? "Abaixo do mínimo" : undefined}>
+                  <td>{cor && <Semaforo cor={cor} />}</td>
+                  <td className="num">
                     {numero(i.quantidadeEstoque)} {i.unidade}
                   </td>
-                  <td className="num">{numero(i.estoqueMinimo)}</td>
                   <td className="num">{moeda(i.custoUnitario)}</td>
                   <td className="num">{moeda(i.quantidadeEstoque * i.custoUnitario)}</td>
-                  <td className="num">{i.prazoEntregaDias} d</td>
                 </tr>
               );
             })}
             {insumos.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-slate-500">
+                <td colSpan={5} className="py-8 text-center text-slate-500">
                   Nenhum insumo encontrado.
                 </td>
               </tr>
@@ -90,9 +93,8 @@ export default async function InsumosPage({ searchParams }: Props) {
           {insumos.length > 0 && (
             <tfoot>
               <tr className="font-semibold">
-                <td colSpan={5} className="px-3 py-2">Total ({insumos.length} insumos)</td>
+                <td colSpan={4} className="px-3 py-2">Total ({insumos.length} insumos)</td>
                 <td className="num px-3 py-2">{moeda(valorTotal)}</td>
-                <td />
               </tr>
             </tfoot>
           )}

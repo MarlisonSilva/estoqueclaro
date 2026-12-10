@@ -1,12 +1,13 @@
 // Regras puras do coração do SAD: consumo médio, dias restantes, ponto de pedido,
 // semáforo e sugestão de compra.
 import type { TipoMovimentacao } from "./estoque";
+import { lotesEmRisco, type Lote, type RiscoValidade } from "./validade";
 
 export const JANELA_CONSUMO_DIAS = 30;
 /** Quantos dias de consumo a compra sugerida cobre além do prazo de entrega. */
 export const COBERTURA_COMPRA_DIAS = 30;
 
-export type Semaforo = "VERMELHO" | "AMARELO" | "VERDE";
+export type Semaforo = "ZERADO" | "VERMELHO" | "AMARELO" | "VERDE";
 
 type MovConsumo = { tipo: TipoMovimentacao; quantidade: number; data: Date };
 
@@ -37,11 +38,13 @@ export function pontoPedido(consumoDiario: number, prazoEntregaDias: number, est
 }
 
 /**
+ * Zerado: acabou.
  * Vermelho: abaixo do mínimo, ou acaba antes de a compra chegar.
  * Amarelo: atingiu o ponto de pedido (comprar agora).
  * Verde: ok.
  */
 export function semaforo(saldo: number, estoqueMinimo: number, consumoDiario: number, prazoEntregaDias: number): Semaforo {
+  if (saldo <= 0) return "ZERADO";
   if (saldo < estoqueMinimo || diasRestantes(saldo, consumoDiario) < prazoEntregaDias) return "VERMELHO";
   if (saldo <= pontoPedido(consumoDiario, prazoEntregaDias, estoqueMinimo)) return "AMARELO";
   return "VERDE";
@@ -81,11 +84,13 @@ export type AlertaInsumo = InsumoParaAlerta & {
   /** Dias de estoque que sobram depois que a compra chegaria (negativo = vai faltar). */
   folgaDias: number;
   motivo: string;
+  /** Lotes que vencem antes de serem usados (com a margem de 7 dias). */
+  riscosValidade: RiscoValidade[];
 };
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("pt-BR");
 
-export function analisarInsumo(insumo: InsumoParaAlerta, movs: MovConsumo[], hoje: Date): AlertaInsumo {
+export function analisarInsumo(insumo: InsumoParaAlerta, movs: MovConsumo[], hoje: Date, lotes: Lote[] = []): AlertaInsumo {
   const consumo = consumoMedioDiario(movs, hoje);
   const dias = diasRestantes(insumo.quantidadeEstoque, consumo);
   const pp = pontoPedido(consumo, insumo.prazoEntregaDias, insumo.estoqueMinimo);
@@ -93,7 +98,8 @@ export function analisarInsumo(insumo: InsumoParaAlerta, movs: MovConsumo[], hoj
   const sugerida = cor === "VERDE" ? 0 : quantidadeSugerida(insumo.quantidadeEstoque, insumo.estoqueMinimo, consumo, insumo.prazoEntregaDias);
 
   let motivo = "Estoque ok";
-  if (insumo.quantidadeEstoque < insumo.estoqueMinimo) motivo = `Abaixo do mínimo (${fmt(insumo.estoqueMinimo)} ${insumo.unidade})`;
+  if (cor === "ZERADO") motivo = "Sem estoque";
+  else if (insumo.quantidadeEstoque < insumo.estoqueMinimo) motivo = `Abaixo do mínimo (${fmt(insumo.estoqueMinimo)} ${insumo.unidade})`;
   else if (cor === "VERMELHO") motivo = `Acaba em ${fmt(dias)} dias; a entrega leva ${insumo.prazoEntregaDias}`;
   else if (cor === "AMARELO") motivo = `Atingiu o ponto de pedido (${fmt(pp)} ${insumo.unidade})`;
 
@@ -107,10 +113,11 @@ export function analisarInsumo(insumo: InsumoParaAlerta, movs: MovConsumo[], hoj
     custoSugerido: Math.round(sugerida * insumo.custoUnitario * 100) / 100,
     folgaDias: dias - insumo.prazoEntregaDias,
     motivo,
+    riscosValidade: lotesEmRisco(lotes, consumo, hoje),
   };
 }
 
-const PESO: Record<Semaforo, number> = { VERMELHO: 0, AMARELO: 1, VERDE: 2 };
+const PESO: Record<Semaforo, number> = { ZERADO: 0, VERMELHO: 1, AMARELO: 2, VERDE: 3 };
 
 /** Mais urgente primeiro: cor do semáforo, depois menor folga, depois menor saldo relativo ao mínimo. */
 export function ordenarPorUrgencia<T extends Pick<AlertaInsumo, "semaforo" | "folgaDias" | "quantidadeEstoque" | "estoqueMinimo">>(alertas: T[]): T[] {
