@@ -67,7 +67,7 @@ export default async function InsumoPage({ params }: { params: Promise<{ id: str
 
       <section className="cartao space-y-3">
         <h2 className="font-semibold">Dados do insumo</h2>
-        <FormInsumo action={atualizarInsumoAction.bind(null, id)} valores={dados} categorias={categorias} />
+        <FormInsumo action={atualizarInsumoAction.bind(null, id)} valores={dados} categorias={categorias} unidadeTravada={usado} />
       </section>
 
       {insumo.fichaItens.length > 0 && (

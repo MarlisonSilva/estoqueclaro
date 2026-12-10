@@ -58,8 +58,25 @@ export function criarInsumo(d: InsumoCriacao) {
   });
 }
 
+/** A unidade trava depois do primeiro uso: saldo, custo e fichas estão gravados nela, sem conversão. */
 export function atualizarInsumo(id: number, d: InsumoEdicao) {
-  return prisma.insumo.update({ where: { id }, data: d });
+  return prisma.$transaction(async (tx) => {
+    // Mesma trava das movimentações: nenhuma entra entre a checagem e a gravação.
+    await tx.$queryRaw`SELECT id FROM "Insumo" WHERE id = ${id} FOR UPDATE`;
+    const atual = await tx.insumo.findUnique({
+      where: { id },
+      include: { _count: { select: { movimentacoes: true, fichaItens: true } } },
+    });
+    if (!atual) throw new RegraNegocioError("Insumo não encontrado.");
+    const usado = atual._count.movimentacoes > 0 || atual._count.fichaItens > 0;
+    if (usado && d.unidade !== atual.unidade) {
+      throw new RegraNegocioError(
+        `A unidade de "${atual.nome}" não pode mudar: já há movimentações ou fichas técnicas em ${atual.unidade}. ` +
+          "Cadastre um novo insumo com a unidade certa e desative este.",
+      );
+    }
+    return tx.insumo.update({ where: { id }, data: d });
+  });
 }
 
 /**

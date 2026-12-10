@@ -1,5 +1,6 @@
 // Previsão de consumo mensal: busca o histórico no banco e usa as regras puras.
 import { prisma } from "@/lib/db";
+import { inicioDoMes } from "@/lib/fuso";
 import type { TipoMovimentacao } from "@/lib/regras/estoque";
 import { agruparPorMes, analisarPrevisao, MESES_HISTORICO, Z_PADRAO } from "@/lib/regras/previsao";
 
@@ -9,8 +10,8 @@ const TIPOS_CONSUMO = ["SAIDA_PRODUCAO", "PERDA", "ESTORNO"];
 export async function previsoesDeConsumo(
   { insumoId, hoje = new Date(), meses = MESES_HISTORICO, z = Z_PADRAO }: { insumoId?: number; hoje?: Date; meses?: number; z?: number } = {},
 ) {
-  const inicio = new Date(hoje.getFullYear(), hoje.getMonth() - meses, 1);
-  const fim = new Date(hoje.getFullYear(), hoje.getMonth(), 1); // exclusivo: mês atual está incompleto
+  const inicio = inicioDoMes(hoje, -meses);
+  const fim = inicioDoMes(hoje); // exclusivo: mês atual está incompleto
   const insumos = await prisma.insumo.findMany({
     where: insumoId ? { id: insumoId } : { ativo: true },
     orderBy: { nome: "asc" },

@@ -16,7 +16,7 @@ const HOJE = new Date(2026, 10, 22); // 22/nov/2026 → mês seguinte à série:
 
 describe("agruparPorMes", () => {
   it("soma saída + perda − estorno, ignora entrada/ajuste/mês atual e preenche 0", () => {
-    const m = (tipo: string, quantidade: number, mes: number, dia = 10) => ({ tipo: tipo as never, quantidade, data: new Date(2026, mes, dia) });
+    const m = (tipo: string, quantidade: number, mes: number, dia = 10) => ({ tipo: tipo as never, quantidade, data: new Date(2026, mes, dia, 12) });
     const serie = agruparPorMes(
       [
         m("SAIDA_PRODUCAO", 10, 7), m("PERDA", 5, 7), m("ESTORNO", 3, 7), // ago = 12
