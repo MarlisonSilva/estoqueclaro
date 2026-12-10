@@ -1,9 +1,10 @@
-// Formatação para exibição em pt-BR.
+// Formatação para exibição em pt-BR, no fuso da loja.
+import { FUSO, partesNaLoja } from "./fuso";
 
 const moedaFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const numeroFmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
-const dataFmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
-const dataHoraFmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const dataFmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: FUSO });
+const dataHoraFmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: FUSO });
 
 export const moeda = (n: number) => moedaFmt.format(n);
 export const numero = (n: number) => numeroFmt.format(n);
@@ -26,8 +27,9 @@ export const ROTULO_STATUS: Record<string, string> = {
   CANCELADO: "Cancelado",
 };
 
-/** Data local no formato do <input type="date"> (AAAA-MM-DD). */
+/** Data da loja no formato do <input type="date"> (AAAA-MM-DD). */
 export function paraInputData(d: Date) {
+  const { ano, mes, dia } = partesNaLoja(d);
   const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return `${ano}-${p(mes)}-${p(dia)}`;
 }

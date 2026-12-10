@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { paraInputData } from "@/lib/formatacao";
+import { dataNaLoja } from "@/lib/fuso";
 import { numeroBR, textoOpcional } from "./comum";
 
 // Tipos que o gestor lança à mão. ESTORNO só é gerado pelo cancelamento de pedido.
@@ -9,7 +10,7 @@ export const TIPOS_MANUAIS = ["ENTRADA", "SAIDA_PRODUCAO", "PERDA", "AJUSTE"] as
 const dataOpcional = z.preprocess(
   (v) => {
     if (typeof v !== "string" || !v) return undefined;
-    return v === paraInputData(new Date()) ? new Date() : new Date(`${v}T12:00:00`);
+    return v === paraInputData(new Date()) ? new Date() : dataNaLoja(v, 12);
   },
   z
     .date({ invalid_type_error: "Data inválida" })

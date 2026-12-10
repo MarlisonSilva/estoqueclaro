@@ -1,5 +1,6 @@
 // Previsão de consumo mensal por média móvel simples. Funções puras, sem banco.
 // Consumo = SAIDA_PRODUCAO + PERDA − ESTORNO (mesma definição de alertas.ts).
+import { inicioDoMes, partesNaLoja } from "../fuso";
 import type { TipoMovimentacao } from "./estoque";
 
 export const KS = [2, 3, 4] as const;
@@ -15,9 +16,15 @@ type MovConsumo = { tipo: TipoMovimentacao; quantidade: number; data: Date };
 export type PontoSerie = { mes: string; rotulo: string; valor: number };
 
 const NOMES_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const chave = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const chave = (d: Date) => {
+  const { ano, mes } = partesNaLoja(d);
+  return `${ano}-${String(mes).padStart(2, "0")}`;
+};
 /** Ex.: "jan/2026". */
-export const rotuloMes = (d: Date) => `${NOMES_MES[d.getMonth()]}/${d.getFullYear()}`;
+export const rotuloMes = (d: Date) => {
+  const { ano, mes } = partesNaLoja(d);
+  return `${NOMES_MES[mes - 1]}/${ano}`;
+};
 const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 /**
@@ -27,7 +34,7 @@ const fmt = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 
 export function agruparPorMes(movs: MovConsumo[], hoje: Date, meses = MESES_HISTORICO): PontoSerie[] {
   const linhas = new Map<string, PontoSerie>();
   for (let i = meses; i >= 1; i--) {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const d = inicioDoMes(hoje, -i);
     linhas.set(chave(d), { mes: chave(d), rotulo: rotuloMes(d), valor: 0 });
   }
   for (const m of movs) {
@@ -130,7 +137,7 @@ export function decisaoCompra(
   const margem = z * rqem;
   // toFixed evita que ruído de ponto flutuante (ex.: 65,0000000001) suba a compra uma unidade.
   const compra = Math.max(0, Math.ceil(Number((previsao + margem + estoqueMinimo - saldo).toFixed(6))));
-  const rotulo = rotuloMes(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+  const rotulo = rotuloMes(inicioDoMes(hoje));
   const termos = serie.slice(-k).reverse().map(fmt).join(" + ");
   return { rotulo, k, previsao, z, rqem, margem, estoqueMinimo, saldo, compra, equacao: `F(${rotulo}) = (${termos}) / ${k} = ${fmt(previsao)}` };
 }
@@ -166,7 +173,7 @@ export function analisarPrevisao(
   const listaErros = KS.map((k) => erros(y, k));
   const k = melhorK(listaErros);
   const prev = k === null ? [] : preverProximos(y, k, horizonte);
-  const previsoes = prev.map((valor, i) => ({ rotulo: rotuloMes(new Date(hoje.getFullYear(), hoje.getMonth() + i, 1)), valor }));
+  const previsoes = prev.map((valor, i) => ({ rotulo: rotuloMes(inicioDoMes(hoje, i)), valor }));
   const decisao = k === null ? null : decisaoCompra(y, k, listaErros[KS.indexOf(k as (typeof KS)[number])]!.rqem, saldo, estoqueMinimo, hoje, z);
 
   const aj = KS.map((kk) => ajustado(y, kk));

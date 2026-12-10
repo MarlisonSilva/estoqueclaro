@@ -18,10 +18,13 @@ export function FormInsumo({
   action,
   valores,
   categorias,
+  unidadeTravada,
 }: {
   action: (estado: EstadoFormulario, form: FormData) => Promise<EstadoFormulario>;
   valores?: Valores;
   categorias: string[];
+  /** Insumo já usado: a unidade não pode mais mudar. */
+  unidadeTravada?: boolean;
 }) {
   const [estado, enviar, pendente] = useActionState(action, {});
   const e = estado.erros ?? {};
@@ -52,14 +55,25 @@ export function FormInsumo({
             ))}
           </datalist>
         </Campo>
-        <Campo nome="unidade" rotulo="Unidade de medida" erro={e.unidade}>
-          <select {...attrs("unidade")} defaultValue={dv("unidade", "un")}>
+        <Campo
+          nome="unidade"
+          rotulo="Unidade de medida"
+          erro={e.unidade}
+          ajuda={unidadeTravada ? "Não muda depois que o insumo é usado." : undefined}
+        >
+          <select
+            {...attrs("unidade")}
+            defaultValue={unidadeTravada ? valores?.unidade : dv("unidade", "un")}
+            disabled={unidadeTravada}
+          >
             {UNIDADES.map((u) => (
               <option key={u} value={u}>
                 {u}
               </option>
             ))}
           </select>
+          {/* Campo desabilitado não é enviado. */}
+          {unidadeTravada && <input type="hidden" name="unidade" value={valores?.unidade} />}
         </Campo>
         <Campo nome="estoqueMinimo" rotulo="Estoque mínimo de segurança" erro={e.estoqueMinimo}>
           <input {...attrs("estoqueMinimo")} inputMode="decimal" defaultValue={dv("estoqueMinimo", 0)} required />

@@ -165,6 +165,8 @@ trava a linha do insumo com `SELECT ... FOR UPDATE` (ver `src/services/movimenta
 
 ## Regras de negócio
 
+Dias, meses e horários seguem o fuso `America/Sao_Paulo` (`src/lib/fuso.ts`), qualquer que seja o fuso do servidor.
+
 ### Movimentações de estoque
 - Tipos: `ENTRADA` (compra), `SAIDA_PRODUCAO`, `PERDA`, `AJUSTE` (inventário) e `ESTORNO`
   (devolve a baixa de um pedido cancelado).
@@ -180,6 +182,7 @@ trava a linha do insumo com `SELECT ... FOR UPDATE` (ver `src/services/movimenta
 - Insumo com histórico ou usado em ficha técnica não é excluído, só **desativado** (o
   histórico e o financeiro continuam corretos). Insumo nunca usado pode ser excluído.
 - Saldo e custo não são editáveis no cadastro; só mudam por movimentação.
+- A unidade de medida trava depois da primeira movimentação ou do uso em ficha técnica.
 
 ### Ficha técnica
 - Quantidade consumida = quantidade × (1 + % de perda).

@@ -1,6 +1,7 @@
 import { FormMovimentacao } from "@/components/FormMovimentacao";
 import { TabelaMovimentacoes } from "@/components/TabelaMovimentacoes";
 import { numero, ROTULO_TIPO_MOVIMENTACAO } from "@/lib/formatacao";
+import { dataNaLoja } from "@/lib/fuso";
 import { TIPOS_MOVIMENTACAO } from "@/lib/regras/estoque";
 import { listarInsumos } from "@/services/insumos";
 import { listarMovimentacoes } from "@/services/movimentacoes";
@@ -9,8 +10,8 @@ export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<{ insumo?: string; tipo?: string; de?: string; ate?: string; nova?: string }> };
 
-function dataFiltro(v: string | undefined, hora: string) {
-  const d = v ? new Date(`${v}T${hora}`) : undefined;
+function dataFiltro(v: string | undefined, ...hora: [number, number, number]) {
+  const d = v ? dataNaLoja(v, ...hora) : undefined;
   return d && !isNaN(d.getTime()) ? d : undefined;
 }
 
@@ -24,8 +25,8 @@ export default async function MovimentacoesPage({ searchParams }: Props) {
     listarMovimentacoes({
       insumoId,
       tipo: f.tipo || undefined,
-      de: dataFiltro(f.de, "00:00:00"),
-      ate: dataFiltro(f.ate, "23:59:59"),
+      de: dataFiltro(f.de, 0, 0, 0),
+      ate: dataFiltro(f.ate, 23, 59, 59),
     }),
   ]);
 
