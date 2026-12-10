@@ -34,9 +34,10 @@ export default async function MovimentacoesPage({ searchParams }: Props) {
     <div className="space-y-6">
       <h1 className="titulo">Movimentações de estoque</h1>
 
-      <details className="cartao" open={insumos.length > 0 && (f.nova === "1" || (!f.insumo && !f.tipo))}>
-        <summary className="cursor-pointer font-semibold">Nova movimentação</summary>
-        <div className="mt-4">
+      {/* Fechado por padrão; os atalhos de "registrar compra" abrem com ?nova=1. */}
+      <details open={f.nova === "1"}>
+        <summary className="btn-primario w-fit cursor-pointer list-none">+ Nova movimentação</summary>
+        <div className="cartao mt-3">
           <FormMovimentacao
             insumos={insumos.map((i) => ({ id: i.id, nome: i.nome, unidade: i.unidade, quantidadeEstoque: i.quantidadeEstoque, custoUnitario: i.custoUnitario }))} insumoInicial={insumoId} />
         </div>

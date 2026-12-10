@@ -10,6 +10,7 @@ import {
   estornaEstoque,
   necessidadeInsumos,
   quantidadesAEstornar,
+  STATUS_ABERTOS,
   transicaoPermitida,
   verificarFaltas,
   type Falta,
@@ -49,6 +50,12 @@ export async function criarPedido(d: PedidoDados) {
 /** Faltas que impediriam a produção, consultadas dentro da transação ou fora dela. */
 async function faltasParaProduzir(db: Prisma.TransactionClient, produtoId: number, quantidade: number) {
   const itens = await db.fichaItem.findMany({ where: { produtoId }, include: { insumo: true } });
+  return calcularFaltas(itens, quantidade);
+}
+
+type ItemComInsumo = Prisma.FichaItemGetPayload<{ include: { insumo: true } }>;
+
+function calcularFaltas(itens: ItemComInsumo[], quantidade: number) {
   const necessidade = necessidadeInsumos(itens, quantidade);
   const saldos = new Map(itens.map((i) => [i.insumoId, i.insumo.quantidadeEstoque]));
   const insumo = new Map(itens.map((i) => [i.insumoId, i.insumo]));
@@ -113,12 +120,13 @@ export function mudarStatusPedido(id: number, novo: StatusPedido) {
   });
 }
 
+/** `status`: um status, "ABERTOS" (os que ainda mudam) ou "TODOS"/vazio. */
 export type FiltroPedidos = { id?: number; status?: string; produtoId?: number; cliente?: string };
 
 export async function listarPedidos(f: FiltroPedidos = {}) {
   const where: Prisma.PedidoWhereInput = {
     id: f.id,
-    status: f.status || undefined,
+    status: f.status === "ABERTOS" ? { in: STATUS_ABERTOS } : f.status === "TODOS" ? undefined : f.status || undefined,
     produtoId: f.produtoId,
     cliente: f.cliente ? { contains: f.cliente, mode: "insensitive" } : undefined,
   };
@@ -133,9 +141,15 @@ export async function listarPedidos(f: FiltroPedidos = {}) {
   ]);
 
   // Para quem aguarda arte, antecipa se haverá insumo suficiente para produzir.
+  // Uma consulta só para todas as fichas: um round-trip por pedido deixava a tela em segundos.
+  const aguardando = itens.filter((p) => p.status === "AGUARDANDO_ARTE");
+  const fichas = await prisma.fichaItem.findMany({
+    where: { produtoId: { in: [...new Set(aguardando.map((p) => p.produtoId))] } },
+    include: { insumo: true },
+  });
   const faltas = new Map<number, FaltaDetalhada[]>();
-  for (const p of itens.filter((p) => p.status === "AGUARDANDO_ARTE")) {
-    faltas.set(p.id, (await faltasParaProduzir(prisma, p.produtoId, p.quantidade)).faltas);
+  for (const p of aguardando) {
+    faltas.set(p.id, calcularFaltas(fichas.filter((i) => i.produtoId === p.produtoId), p.quantidade).faltas);
   }
   return { itens: itens.map((p) => ({ ...p, faltas: faltas.get(p.id) ?? [] })), total };
 }
