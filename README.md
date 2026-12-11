@@ -1,7 +1,7 @@
 # EstoqueClaro
 
 Sistema de Apoio à Decisão (SAD) para gestão de estoque de uma loja de produtos
-personalizados: canecas de sublimação, cadernos fotográficos, agendas e toalhas.
+personalizados: canecas, garrafas e quebra-cabeças sublimados e cadernos.
 
 ## Que problema resolve
 
@@ -33,7 +33,7 @@ cp .env.example .env
 # 3. Aplicar as migrações no banco
 npx prisma migrate deploy
 
-# 4. Popular com dados de exemplo (24 meses de operação da loja)
+# 4. Popular com os dados da loja (out/2024 até hoje)
 npx prisma db seed
 
 # 5. Subir o servidor de desenvolvimento
@@ -43,7 +43,7 @@ npm run dev
 Acesse http://localhost:3000.
 
 > Rodar `npx prisma db seed` de novo **apaga e recria** todos os dados. Em banco remoto o
-> seed leva alguns minutos (~2.500 inserts).
+> seed leva cerca de um minuto (~350 pedidos).
 
 - `DATABASE_URL`: Transaction pooler do Supabase (porta 6543, com `?pgbouncer=true`), usada pelo app.
 - `DIRECT_URL`: Session pooler (porta 5432), usada por `migrate`, seed e testes.
@@ -64,7 +64,7 @@ Acesse http://localhost:3000.
 | `npm run lint` | ESLint |
 | `npm run auditar` | Confere se o saldo de cada insumo bate com a soma das movimentações |
 | `npx prisma studio` | Navegar no banco pelo navegador |
-| `npx prisma db seed` | Recriar os dados de exemplo |
+| `npx prisma db seed` | Recriar os dados da loja |
 
 ## Testes
 
@@ -79,16 +79,18 @@ npm test
 
 ## Dados de exemplo
 
-O seed simula dois anos da loja (a previsão precisa de 12 meses completos) com gerador pseudoaleatório fixo, então sempre gera os mesmos
-dados. Ele usa as mesmas regras do sistema (saldo nunca negativo, custo médio ponderado,
-perda da ficha técnica), portanto o histórico é consistente.
+O seed reconstrói a loja desde out/2024 a partir de `prisma/dados/historico.json`, extraído da planilha
+`docs/controle_financeiro.xlsx` (vendas por mês e produto e compras de insumos; sem maquinário e sem nomes de clientes).
+Usa as mesmas regras do sistema (saldo nunca negativo, custo médio ponderado, perda da ficha técnica),
+com gerador pseudoaleatório fixo, então sempre gera os mesmos dados.
 
-- 11 insumos (caneca branca, papel sublimático, tinta, papel fotográfico, offset, laminação, wire-o...)
-- 4 produtos com ficha técnica: caneca sublimada, caderno A5, caderno universitário, agenda
-- ~2.550 pedidos e ~13.000 movimentações
-- O painel já abre com alertas: o elástico esgotado, o wire-o crítico e o último lote de tinta corante
-  vencendo antes de ser usado.
-- A agenda é vendida abaixo do preço sugerido, para mostrar a margem real abaixo da meta.
+- Vendas: as da planilha em dobro, espalhadas pelos dias do mês. Mês sem registro = mesmo mês do ano
+  anterior ±15%. Cadernos a partir de jan/2026 (primeira compra de wire-o), de 2 a 6 por mês.
+- Compras: as da planilha, nas datas e preços dela, mais reposição quando o saldo cai abaixo do gatilho.
+  Insumos sem compra na planilha (papelão, sulfite, papel fotográfico, laminação, tinta de impressora) usam custo de referência.
+- 16 insumos e 12 produtos: canecas de porcelana, interior colorido, polímero e alumínio (com caixinha
+  ou saquinho de presente), garrafa, quebra-cabeça, caderno A5 e universitário (preço da calculadora de produção).
+- ~350 pedidos e ~1.400 movimentações.
 - Os alertas usam os últimos 30 dias a partir de **hoje**. Se você abrir o sistema dias
   depois do seed sem registrar nada, o consumo médio cai. Rode o seed de novo para
   recomeçar a partir da data atual.
@@ -112,7 +114,7 @@ Documentação técnica completa: [`DOCUMENTACAO_TECNICA.md`](DOCUMENTACAO_TECNI
 ```
 prisma/
   schema.prisma          modelo do banco
-  seed.ts                dados de exemplo (simulação de 12 meses)
+  seed.ts                dados da loja reconstruídos de dados/historico.json
 scripts/
   auditar-estoque.ts     auditoria saldo × movimentações
 test/

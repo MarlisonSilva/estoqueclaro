@@ -35,6 +35,7 @@ function escalaDias(linhas: LinhaRisco[]) {
 function rotuloDias(l: LinhaRisco) {
   if (l.estado === "ZERADO") return "esgotado";
   if (l.dias === null) return "sem consumo";
+  if (l.dias > 365) return "> 1 ano";
   return `${numero(Math.round(l.dias))} d`;
 }
 

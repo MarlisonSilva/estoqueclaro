@@ -7,7 +7,7 @@ Base para o documento PDF final.
 ## 1. O que é
 
 Sistema de Apoio à Decisão (SAD) para o estoque de uma loja de produtos personalizados
-(canecas sublimadas, cadernos, agendas). Responde a quatro perguntas do administrador:
+(canecas, garrafas e quebra-cabeças sublimados e cadernos). Responde a quatro perguntas do administrador:
 
 1. Qual insumo já faltou, qual vai faltar antes de a compra chegar e qual é hora de comprar?
 2. Qual lote vai vencer antes de ser usado?
@@ -86,7 +86,7 @@ src/app          telas (Server Components) e server actions
 ### Pastas
 
 ```
-prisma/          schema.prisma, migrations/, seed.ts (2 anos simulados, gerador fixo)
+prisma/          schema.prisma, migrations/, seed.ts (operação desde out/2024 a partir de dados/historico.json, extraído da planilha da loja)
 scripts/         auditar-estoque.ts (saldo × soma das movimentações)
 test/            setup-banco.ts (prepara o schema "teste"), url-teste.ts
 src/app/         /, /pedidos, /insumos, /insumos/[id], /insumos/novo, /movimentacoes,
@@ -250,7 +250,7 @@ Série mensal dos últimos 12 meses completos (o mês corrente fica de fora), ag
 |---|---|
 | `npm install` | Dependências (gera o Prisma Client). |
 | `npx prisma migrate deploy` | Aplica as migrações. |
-| `npx prisma db seed` | **Apaga e recria** os dados de exemplo. |
+| `npx prisma db seed` | **Apaga e recria** os dados da loja a partir de `prisma/dados/historico.json`. |
 | `npm run dev` | Servidor de desenvolvimento (http://localhost:3000). |
 | `npm run build` / `npm start` | Build e servidor de produção. |
 | `npm test` | Todos os testes (regras + services no schema `teste`). Em máquina com pouca memória: `npx vitest run --no-file-parallelism`. |
