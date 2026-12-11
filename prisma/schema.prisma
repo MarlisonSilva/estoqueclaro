@@ -39,6 +39,8 @@ model Movimentacao {
   custoTotal    Float
   motivo        String?
   data          DateTime @default(now())
+  // Só em ENTRADA: cada compra é um lote com sua validade (nula = não vence).
+  validade      DateTime?
   pedidoId      Int?
   insumo        Insumo   @relation(fields: [insumoId], references: [id])
   pedido        Pedido?  @relation(fields: [pedidoId], references: [id])
@@ -50,6 +52,8 @@ model Movimentacao {
 model Produto {
   id               Int         @id @default(autoincrement())
   nome             String      @unique
+  // Linha de produto, para a participação nas vendas (ex.: Canecas, Cadernos).
+  categoria        String      @default("Sem categoria")
   // Custo de tempo/energia por unidade produzida.
   custoOperacional Float       @default(0)
   // Margem-alvo sobre o preço de venda (0,4 = 40%).

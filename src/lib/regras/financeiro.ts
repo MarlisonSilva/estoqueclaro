@@ -1,4 +1,5 @@
 // Regra pura do financeiro simples: ganhos (vendas concluídas) e gastos (compras de insumos) por mês.
+import { inicioDoMes, partesNaLoja } from "../fuso";
 import { arredondarDinheiro } from "./estoque";
 
 export type Lancamento = { data: Date; valor: number };
@@ -14,21 +15,25 @@ export type ResumoMes = {
 };
 
 const NOMES_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const chave = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const chave = (d: Date) => {
+  const { ano, mes } = partesNaLoja(d);
+  return `${ano}-${String(mes).padStart(2, "0")}`;
+};
 
 /** Primeiro instante do mês mais antigo da janela (mês atual + `meses − 1` anteriores). */
 export function inicioDaJanela(hoje: Date, meses = 12): Date {
-  return new Date(hoje.getFullYear(), hoje.getMonth() - (meses - 1), 1);
+  return inicioDoMes(hoje, 1 - meses);
 }
 
 /** Agrupa por mês os últimos `meses` meses (incluindo o atual), do mais antigo ao mais recente. */
 export function resumoMensal(vendas: Lancamento[], compras: Lancamento[], hoje: Date, meses = 12): ResumoMes[] {
   const linhas = new Map<string, ResumoMes>();
   for (let i = meses - 1; i >= 0; i--) {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const d = inicioDoMes(hoje, -i);
+    const { ano, mes } = partesNaLoja(d);
     linhas.set(chave(d), {
       mes: chave(d),
-      rotulo: `${NOMES_MES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`,
+      rotulo: `${NOMES_MES[mes - 1]}/${String(ano).slice(2)}`,
       ganhos: 0,
       gastos: 0,
       resultado: 0,

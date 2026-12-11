@@ -1,8 +1,11 @@
-// Alertas de estoque e dados do dashboard, montados com as regras puras.
+// Alertas de estoque (semáforo e validade) e dados do painel, montados com as regras puras.
 import { prisma } from "@/lib/db";
 import { analisarInsumo, JANELA_CONSUMO_DIAS, ordenarPorUrgencia } from "@/lib/regras/alertas";
 import type { TipoMovimentacao } from "@/lib/regras/estoque";
-import { listarProdutosComAnalise } from "./produtos";
+import { analisarPrevisao } from "@/lib/regras/previsao";
+import { lotesEmEstoque, type Lote } from "@/lib/regras/validade";
+import { desempenhoProdutos } from "./financeiro";
+import { serieVazia, seriesDeConsumo } from "./previsao";
 
 const TIPOS_CONSUMO = ["SAIDA_PRODUCAO", "PERDA", "ESTORNO"];
 
@@ -17,69 +20,59 @@ async function movimentosDaJanela(hoje: Date) {
   return porInsumo;
 }
 
-/** Todos os insumos ativos com semáforo, ordenados por urgência. */
-export async function analisarEstoque(hoje = new Date()) {
-  const [insumos, porInsumo] = await Promise.all([
-    prisma.insumo.findMany({ where: { ativo: true } }),
+/** Compras (lotes) de cada insumo, para saber o que está em estoque e quando vence. */
+async function entradasPorInsumo(insumoId?: number) {
+  const entradas = await prisma.movimentacao.findMany({
+    where: { tipo: "ENTRADA", insumoId },
+    select: { insumoId: true, quantidade: true, data: true, validade: true },
+  });
+  const porInsumo = new Map<number, Lote[]>();
+  for (const e of entradas) porInsumo.set(e.insumoId, [...(porInsumo.get(e.insumoId) ?? []), e]);
+  return porInsumo;
+}
+
+/**
+ * Insumos ativos (ou só `insumoId`) com previsão, semáforo e risco de validade, ordenados por urgência.
+ * O consumo vem do melhor método de previsão; sem histórico para prever, da média dos últimos 30 dias.
+ */
+export async function analisarEstoque(hoje = new Date(), insumoId?: number) {
+  const [insumos, porInsumo, entradas, series] = await Promise.all([
+    prisma.insumo.findMany({ where: insumoId ? { id: insumoId } : { ativo: true } }),
     movimentosDaJanela(hoje),
+    entradasPorInsumo(insumoId),
+    seriesDeConsumo(hoje, insumoId),
   ]);
   return ordenarPorUrgencia(
-    insumos.map((i) =>
-      analisarInsumo(
+    insumos.map((i) => {
+      const previsao = analisarPrevisao(series.get(i.id) ?? serieVazia(hoje), hoje);
+      const alerta = analisarInsumo(
         i,
         (porInsumo.get(i.id) ?? []).map((m) => ({ ...m, tipo: m.tipo as TipoMovimentacao })),
         hoje,
-      ),
-    ),
+        lotesEmEstoque(entradas.get(i.id) ?? [], i.quantidadeEstoque),
+        previsao.melhor && { mensal: previsao.previsoes[0].valor, metodo: previsao.melhor.nome },
+      );
+      return { ...alerta, previsao };
+    }),
   );
 }
 
 export async function dadosDashboard(hoje = new Date()) {
-  const [alertas, porInsumo, produtos, statusPedidos] = await Promise.all([
+  const [alertas, produtos, statusPedidos] = await Promise.all([
     analisarEstoque(hoje),
-    movimentosDaJanela(hoje),
-    listarProdutosComAnalise(),
+    desempenhoProdutos(hoje),
     prisma.pedido.groupBy({ by: ["status"], _count: true }),
   ]);
-
   const contagem = (s: string) => statusPedidos.find((x) => x.status === s)?._count ?? 0;
 
-  // Consumo em R$ nos últimos 30 dias: unidades diferentes (ml, folha, un) só se comparam em dinheiro.
-  const consumo = alertas
-    .map((a) => {
-      const movs = porInsumo.get(a.id) ?? [];
-      const sinal = (t: string) => (t === "ESTORNO" ? -1 : 1);
-      return {
-        nome: a.nome,
-        unidade: a.unidade,
-        valor: Math.round(movs.reduce((s, m) => s + sinal(m.tipo) * m.custoTotal, 0) * 100) / 100,
-        quantidade: Math.round(a.consumoDiario * JANELA_CONSUMO_DIAS * 1000) / 1000,
-      };
-    })
-    .filter((c) => c.valor > 0)
-    .sort((a, b) => b.valor - a.valor);
-
-  const margens = produtos
-    .map((p) => ({
-      nome: p.nome,
-      margemReal: p.analise.margemReal ?? 0,
-      margemAlvo: p.analise.margemAlvo,
-      lucroUnitario: p.analise.lucroUnitario,
-      abaixoDaMeta: p.analise.abaixoDaMeta,
-    }))
-    .sort((a, b) => b.margemReal - a.margemReal);
-
   return {
+    alertas,
     cards: {
-      vermelhos: alertas.filter((a) => a.semaforo === "VERMELHO").length,
-      amarelos: alertas.filter((a) => a.semaforo === "AMARELO").length,
       valorEstoque: Math.round(alertas.reduce((s, a) => s + a.quantidadeEstoque * a.custoUnitario, 0) * 100) / 100,
       totalInsumos: alertas.length,
       emProducao: contagem("EM_PRODUCAO"),
       aguardandoArte: contagem("AGUARDANDO_ARTE"),
     },
-    comprarHoje: alertas.filter((a) => a.semaforo !== "VERDE"),
-    consumo,
-    margens,
+    produtos: [...produtos].sort((a, b) => (b.margemReal ?? -1) - (a.margemReal ?? -1)),
   };
 }

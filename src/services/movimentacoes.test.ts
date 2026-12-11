@@ -1,7 +1,7 @@
 // Testes de integração: service + transação + banco SQLite de teste.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { criarInsumo } from "./insumos";
+import { atualizarInsumo, criarInsumo } from "./insumos";
 import { registrarInventario, registrarMovimentacao } from "./movimentacoes";
 
 async function limpar() {
@@ -19,6 +19,23 @@ beforeEach(limpar);
 afterAll(async () => {
   await limpar();
   await prisma.$disconnect();
+});
+
+describe("atualizarInsumo", () => {
+  const dados = { nome: "Caneca teste", categoria: "Cerâmica", unidade: "un" as const, estoqueMinimo: 5, prazoEntregaDias: 7 };
+
+  it("recusa trocar a unidade de insumo com histórico, mas aceita os outros campos", async () => {
+    const i = await novoInsumo(10);
+    await expect(atualizarInsumo(i.id, { ...dados, unidade: "ml" })).rejects.toThrow(/unidade/);
+    await atualizarInsumo(i.id, { ...dados, estoqueMinimo: 8 });
+    expect(await prisma.insumo.findUnique({ where: { id: i.id } })).toMatchObject({ unidade: "un", estoqueMinimo: 8 });
+  });
+
+  it("permite trocar a unidade de insumo nunca usado", async () => {
+    const i = await novoInsumo(0);
+    await atualizarInsumo(i.id, { ...dados, unidade: "ml" });
+    expect(await prisma.insumo.findUnique({ where: { id: i.id } })).toMatchObject({ unidade: "ml" });
+  });
 });
 
 describe("registrarMovimentacao", () => {

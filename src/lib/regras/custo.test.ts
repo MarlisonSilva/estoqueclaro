@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analisarProduto, custoProducao, margemReal, precoSugerido, quantidadeComPerda, type ItemFicha } from "./custo";
+import { analisarProduto, custoProducao, margemReal, precoSugerido, quantidadeComPerda, situacaoMargem, type ItemFicha } from "./custo";
 
 const item = (quantidade: number, perdaPercentual: number, custoUnitario: number): ItemFicha => ({
   insumoId: 1,
@@ -72,5 +72,24 @@ describe("analisarProduto", () => {
     expect(a.margemReal).toBe(0.375);
     expect(a.lucroUnitario).toBe(6);
     expect(a.abaixoDaMeta).toBe(true);
+  });
+});
+
+describe("precoSugerido é margem sobre o preço, não markup", () => {
+  it("custo 26,31 e margem 45% → 47,84 (markup de 45% daria 38,15)", () => {
+    expect(precoSugerido(26.31, 0.45)).toBe(47.84);
+    expect(margemReal(47.84, 26.31)).toBeCloseTo(0.45, 3);
+  });
+});
+
+describe("situacaoMargem", () => {
+  it("prejuízo, abaixo, na meta e acima (meta + 10 pontos)", () => {
+    expect(situacaoMargem(-0.1, 0.4)).toBe("PREJUIZO");
+    expect(situacaoMargem(0, 0.4)).toBe("PREJUIZO");
+    expect(situacaoMargem(null, 0.4)).toBe("PREJUIZO");
+    expect(situacaoMargem(0.3, 0.4)).toBe("ABAIXO");
+    expect(situacaoMargem(0.398, 0.4)).toBe("NA_META"); // tolerância de 0,5 ponto
+    expect(situacaoMargem(0.45, 0.4)).toBe("NA_META");
+    expect(situacaoMargem(0.5, 0.4)).toBe("ACIMA");
   });
 });

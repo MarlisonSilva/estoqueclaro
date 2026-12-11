@@ -1,7 +1,7 @@
 # EstoqueClaro
 
 Sistema de Apoio à Decisão (SAD) para gestão de estoque de uma loja de produtos
-personalizados: canecas de sublimação, cadernos fotográficos, agendas e toalhas.
+personalizados: canecas, garrafas e quebra-cabeças sublimados e cadernos.
 
 ## Que problema resolve
 
@@ -33,7 +33,7 @@ cp .env.example .env
 # 3. Aplicar as migrações no banco
 npx prisma migrate deploy
 
-# 4. Popular com dados de exemplo (24 meses de operação da loja)
+# 4. Popular com os dados da loja (out/2024 até hoje)
 npx prisma db seed
 
 # 5. Subir o servidor de desenvolvimento
@@ -43,7 +43,7 @@ npm run dev
 Acesse http://localhost:3000.
 
 > Rodar `npx prisma db seed` de novo **apaga e recria** todos os dados. Em banco remoto o
-> seed leva alguns minutos (~2.500 inserts).
+> seed leva cerca de um minuto (~350 pedidos).
 
 - `DATABASE_URL`: Transaction pooler do Supabase (porta 6543, com `?pgbouncer=true`), usada pelo app.
 - `DIRECT_URL`: Session pooler (porta 5432), usada por `migrate`, seed e testes.
@@ -64,7 +64,7 @@ Acesse http://localhost:3000.
 | `npm run lint` | ESLint |
 | `npm run auditar` | Confere se o saldo de cada insumo bate com a soma das movimentações |
 | `npx prisma studio` | Navegar no banco pelo navegador |
-| `npx prisma db seed` | Recriar os dados de exemplo |
+| `npx prisma db seed` | Recriar os dados da loja |
 
 ## Testes
 
@@ -79,16 +79,8 @@ npm test
 
 ## Dados de exemplo
 
-O seed simula dois anos da loja (a previsão precisa de 12 meses completos) com gerador pseudoaleatório fixo, então sempre gera os mesmos
-dados. Ele usa as mesmas regras do sistema (saldo nunca negativo, custo médio ponderado,
-perda da ficha técnica), portanto o histórico é consistente.
+O seed parte do histórico da planilha.
 
-- 11 insumos (caneca branca, papel sublimático, tinta, papel fotográfico, offset, laminação, wire-o...)
-- 4 produtos com ficha técnica: caneca sublimada, caderno A5, caderno universitário, agenda
-- ~2.550 pedidos e ~13.000 movimentações
-- O dashboard já abre com alertas: o wire-o está abaixo do mínimo (vermelho) e as caixas de
-  embalagem atingiram o ponto de pedido (amarelo).
-- A agenda é vendida abaixo do preço sugerido, para mostrar a margem real abaixo da meta.
 - Os alertas usam os últimos 30 dias a partir de **hoje**. Se você abrir o sistema dias
   depois do seed sem registrar nada, o consumo médio cai. Rode o seed de novo para
   recomeçar a partir da data atual.
@@ -97,21 +89,22 @@ perda da ficha técnica), portanto o histórico é consistente.
 
 | Tela | O que faz |
 |---|---|
-| **Dashboard** (`/`) | Faixa de destaque com a decisão do dia (cor por gravidade), lista "Comprar hoje", cartões de resumo e gráficos de consumo e de margem |
-| **Alertas** (`/alertas`) | Semáforo de todos os insumos, ponto de pedido, compra sugerida e custo estimado; filtro por situação |
-| **Insumos** (`/insumos`) | Cadastro com busca e filtro por categoria; ficha do insumo com histórico e lançamento rápido |
-| **Movimentações** (`/movimentacoes`) | Lançar entrada, saída, perda e inventário; histórico filtrável por insumo, tipo e período |
-| **Fichas técnicas** (`/produtos`) | Custo real, perda, preço sugerido e margem real de cada produto; editor da composição |
-| **Pedidos** (`/pedidos`) | Registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
-| **Previsão** (`/previsao`) | Previsão de consumo mensal por média móvel (k = 2, 3, 4): gráfico com linhas selecionáveis (consumo real, ajustes k = 2, 3, 4 e previsão), erros (EQM, RQEM, EAM, EPAM) e compra sugerida para o próximo mês |
-| **Financeiro** (`/financeiro`) | Ganhos × gastos dos últimos 12 meses, resultado mensal e tabela |
+| **Painel** (`/`) | Valor em estoque, pedidos em produção e insumos que exigem atenção; rosca da saúde do estoque que filtra a lista de riscos (dias até acabar × prazo de entrega × validade); margem real × meta por produto com sugestão; vendas por categoria |
+| **Pedidos** (`/pedidos`) | Pendentes por padrão (concluídos e cancelados pelo filtro); registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
+| **Insumos** (`/insumos`) | Lista com situação, saldo, custo, valor e data estimada de fim (só para quem precisa de compra); no detalhe: quando acaba, até quando comprar, lotes e validades, consumo mensal com previsão, lançamento de movimentação e histórico |
+| **Produtos** (`/produtos`) | Custo, preço, preço para a meta, margem e situação; no detalhe, composição e custos por unidade e previsão de demanda mensal |
+| **Financeiro** (`/financeiro`) | Receitas × despesas dos últimos 12 meses; ranking de vendas (receita ou unidades); lucro por produto; recomendações de preço (subir, promoção, reajuste, sem vendas) |
+
+O histórico completo de movimentações (`/movimentacoes`, filtros e paginação) fica acessível pela tela de Insumos.
+
+Documentação técnica completa: [`DOCUMENTACAO_TECNICA.md`](DOCUMENTACAO_TECNICA.md).
 
 ## Estrutura de pastas
 
 ```
 prisma/
   schema.prisma          modelo do banco
-  seed.ts                dados de exemplo (simulação de 12 meses)
+  seed.ts                dados da loja reconstruídos de dados/historico.json
 scripts/
   auditar-estoque.ts     auditoria saldo × movimentações
 test/
@@ -128,8 +121,10 @@ src/
       custo.ts           custo da ficha técnica, perda, preço sugerido, margem real
       producao.ts        fluxo de status, necessidade de insumos, faltas, estorno
       alertas.ts         consumo médio, dias restantes, ponto de pedido, semáforo
-      previsao.ts        série mensal, média móvel, erros, melhor k, compra sugerida
-      financeiro.ts      resumo mensal de ganhos e gastos
+      validade.ts        lotes em estoque e lotes que vencem antes de ser usados (FEFO)
+      previsao.ts        série mensal, médias móveis, suavização exponencial, Holt, erros
+      financeiro.ts      resumo mensal de receitas e despesas
+      vendas.ts          variação anual de vendas e sugestão de preço
     validacao/           schemas Zod dos formulários
   services/              acesso ao banco e transações + testes de integração
 ```
@@ -165,6 +160,8 @@ trava a linha do insumo com `SELECT ... FOR UPDATE` (ver `src/services/movimenta
 
 ## Regras de negócio
 
+Dias, meses e horários seguem o fuso `America/Sao_Paulo` (`src/lib/fuso.ts`), qualquer que seja o fuso do servidor.
+
 ### Movimentações de estoque
 - Tipos: `ENTRADA` (compra), `SAIDA_PRODUCAO`, `PERDA`, `AJUSTE` (inventário) e `ESTORNO`
   (devolve a baixa de um pedido cancelado).
@@ -180,8 +177,9 @@ trava a linha do insumo com `SELECT ... FOR UPDATE` (ver `src/services/movimenta
 - Insumo com histórico ou usado em ficha técnica não é excluído, só **desativado** (o
   histórico e o financeiro continuam corretos). Insumo nunca usado pode ser excluído.
 - Saldo e custo não são editáveis no cadastro; só mudam por movimentação.
+- A unidade de medida trava depois da primeira movimentação ou do uso em ficha técnica.
 
-### Ficha técnica
+### Composição e custos (ficha técnica)
 - Quantidade consumida = quantidade × (1 + % de perda).
 - Custo real = Σ (quantidade com perda × custo médio atual do insumo) + custo operacional.
   A tela mostra quanto do custo é só perda de produção.
@@ -204,45 +202,67 @@ trava a linha do insumo com `SELECT ... FOR UPDATE` (ver `src/services/movimenta
 - Pedidos concluídos entram no financeiro pela data de conclusão.
 
 ### Alertas e ponto de pedido
-- Consumo médio diário = (saídas de produção + perdas − estornos dos últimos 30 dias) ÷ 30.
-  Compras e ajustes de inventário não contam como consumo.
-- Dias restantes = saldo ÷ consumo médio (sem consumo: estoque não acaba).
-- Ponto de pedido = consumo médio × prazo de entrega + estoque mínimo.
-- Semáforo:
-  - 🔴 **Crítico**: saldo abaixo do mínimo **ou** o estoque acaba antes de a compra chegar
-    (dias restantes < prazo de entrega).
+- Consumo diário = o **maior** entre a previsão do próximo mês ÷ 30 e a média dos últimos 30 dias
+  (saídas de produção + perdas − estornos). A previsão usa meses fechados e não vê um pico em curso;
+  a média recente vê. Compras e ajustes de inventário não contam como consumo.
+- Dias restantes = saldo ÷ consumo diário (sem consumo: não acaba). **Acaba em** = hoje + dias restantes;
+  **comprar até** = acaba em − prazo de entrega.
+- Ponto de pedido = consumo diário × prazo de entrega + estoque mínimo (o mínimo é o estoque de segurança).
+- Situação:
+  - ✕ **Esgotado**: saldo zero.
+  - 🔴 **Crítico**: saldo abaixo do mínimo **ou** acaba antes de a compra chegar (dias restantes < prazo).
+    Mostra quantos dias fica sem material se comprar hoje (prazo − dias restantes).
   - 🟡 **Comprar**: saldo atingiu o ponto de pedido.
   - 🟢 **Ok**.
 - Compra sugerida = consumo × (prazo + 30 dias) + mínimo − saldo, arredondada para cima.
-  Cobre a espera da entrega, mais 30 dias de uso, e repõe o estoque de segurança.
-- "Comprar hoje" ordena por urgência: cor do semáforo, depois menor folga
-  (dias restantes − prazo), depois saldo relativo ao mínimo.
+- Ordem de urgência: situação, depois menor folga (dias restantes − prazo), depois saldo relativo ao mínimo.
+- Painel, lista de insumos e detalhe usam o mesmo cálculo (`regras/alertas.ts`).
 
-### Previsão de consumo (média móvel simples, período mensal)
-- Série: consumo mensal de cada insumo nos últimos 12 meses **completos** (o mês atual fica de
-  fora). Mesma definição de consumo dos alertas: saídas de produção + perdas − estornos;
-  entradas e ajustes não contam. Mês sem consumo vale 0.
-- Média móvel: `F(t+1) = [Y(t) + Y(t−1) + … + Y(t−k+1)] ÷ k`, testada com k = 2, 3 e 4.
-- Erros, sempre do 5º mês em diante (mesmo intervalo para todos os k, comparação justa):
-  EQM = média de e², RQEM = √EQM, EAM = média de |e|, EPAM = média de |e| ÷ Y (ignora meses
-  com Y = 0). Com menos de 5 meses não há como medir erro nem decidir.
-- Melhor k = o de menor EQM (empate fica com o menor k).
-- Previsão dos próximos 3 meses é recursiva: cada previsão entra na série para gerar a seguinte.
-- Compra para o mês seguinte à série = `⌈previsão + z × RQEM + estoque mínimo − saldo⌉`, nunca
-  negativa. `z` = 1,645 (≈ 95% de nível de serviço); é parâmetro de `previsoesDeConsumo`.
-- A previsão é de quantidade por mês. Não considera prazo de entrega nem sazonalidade: com
-  poucos anos de dados, a média móvel só segue a tendência recente.
+### Validade por lote
+- Cada compra (`ENTRADA`) pode ter validade. Vazia = não vence.
+- Lotes em estoque: o saldo atual é atribuído às compras mais recentes.
+- Consumo futuro por **FEFO** (vence antes, sai antes; sem validade por último). Cada lote acaba em
+  `hoje + quantidade acumulada até ele ÷ consumo diário`.
+- Alerta quando **validade ≤ dia em que o lote acaba + 7 dias** (margem de erro da previsão).
+  Ex.: vence dia 14 e acaba dia 12 → alerta. Sem consumo, todo lote com validade é alertado.
 
-### Dashboard
-- Cards: insumos em alerta, valor total em estoque (saldo × custo médio), pedidos em produção.
-- Lista "Comprar hoje" com quantidade e custo estimado da compra.
-- Consumo por insumo nos últimos 30 dias em R$ (unidades diferentes só se comparam em dinheiro).
-- Ranking de produtos por margem real, ao lado da margem-alvo.
+### Previsão (período mensal)
+- Insumos: consumo mensal de todos os meses **completos** desde o primeiro consumo do insumo. Produtos: unidades pedidas por mês nos últimos 12 meses (sem cancelados).
+- Métodos comparados:
+  - Média móvel simples, k = 2, 3 e 4: `F(t+1) = [Y(t) + … + Y(t−k+1)] ÷ k`.
+  - Média móvel ponderada, k = 2, 3 e 4: pesos 1..k, o mês mais recente pesa k.
+  - Suavização exponencial simples: `L(t) = α·Y(t) + (1−α)·L(t−1)`, α de 0,1 a 0,9.
+  - Holt (nível + tendência): `L(t) = α·Y(t) + (1−α)(L + T)`, `T(t) = β(L(t) − L) + (1−β)T`, β de 0,1 a 0,5.
+    Previsão nunca negativa.
+- Erros do 5º mês em diante, iguais para todos (EQM, RQEM, EAM, EPAM). Vence o menor EQM; empate fica com o
+  método mais simples. Com menos de 5 meses não há previsão (o sistema avisa e usa a média de 30 dias).
+- Sazonalidade (Holt-Winters) ficou de fora: com 2 anos de dados, estimar 12 fatores sazonais (2 observações
+  cada) seria instável. A sazonalidade entra nas vendas pela comparação com o mesmo período do ano anterior.
+
+### Painel
+- Indicadores: valor em estoque, pedidos em produção e insumos que exigem atenção.
+- Saúde do estoque: rosca com os insumos por situação; clicar filtra a lista ao lado.
+- Lista de riscos numa escala de dias: barra = dias até acabar, traço = prazo de entrega, losango = validade do lote que vence antes de ser usado. Cores: vencido, esgotado, acaba antes da entrega, vence antes de usar, hora de comprar, normal.
+- Vendas por categoria (categoria cadastrada no produto): rosca da receita de 12 meses; clicar mostra os produtos da categoria.
+- Produtos acabados não entram na rosca: o sistema não guarda estoque de produto pronto.
+- Margem por produto: barra = margem real, traço = meta; situação (sem lucro, abaixo, na meta, acima = meta + 10 pontos) e sugestão.
 
 ### Financeiro
-- Ganhos = valor dos pedidos concluídos, no mês da conclusão.
-- Gastos = compras de insumos (movimentações de entrada).
-- Resultado mensal = ganhos − gastos. É uma visão de caixa simples: não inclui custos fixos.
+- Receitas = valor dos pedidos concluídos, no mês da conclusão.
+- Despesas = compras de insumos (movimentações de entrada).
+- Visão de caixa simples: não inclui custos fixos.
+
+### Sugestão de preço
+- Variação de vendas = unidades dos últimos 3 meses completos ÷ mesmos meses do ano anterior − 1
+  (comparar com o ano anterior anula a sazonalidade).
+- Regras, nesta ordem (`regras/vendas.ts`, usada no painel e no financeiro):
+  1. Margem real abaixo da meta → **subir** para o preço da meta (custo ÷ (1 − meta)). Nunca promoção.
+  2. Sem vendas nos últimos 3 meses → **sem vendas** (sinal, sem desconto).
+  3. Vendas caindo 10% ou mais → **promoção** com o maior desconto que mantém a meta (5% a 15%);
+     sem essa folga, **manter** (o desconto tiraria a margem da meta).
+  4. Vendas subindo 15% ou mais → testar **reajuste** de 5%.
+  5. Senão, manter (sem histórico do ano anterior, também manter).
+- O preço nunca variou no histórico, então não há como medir elasticidade: é uma regra, não uma previsão.
 
 ## Andamento
 
@@ -255,6 +275,9 @@ trava a linha do insumo com `SELECT ... FOR UPDATE` (ver `src/services/movimenta
 - [x] Fase 7 — previsão de consumo mensal por média móvel
 - [x] Fase 8 — Postgres (Supabase), login com Supabase Auth, RLS e deploy
 - [x] Fase 9 — redesenho da interface: hierarquia de cor (tinta, marca, status), menu agrupado com ícones, dashboard com destaque da decisão do dia, gráfico de previsão com seleção de linhas
+- [x] Fase 10 — enxugamento: 5 telas (Painel, Pedidos, Insumos, Produtos, Financeiro), validade por lote, estado "Esgotado", previsão por média móvel × suavização exponencial × Holt, sugestão de preço
+- [x] Fase 11 — central de decisões: um só cálculo de consumo (previsão × média recente), FEFO, média ponderada, previsão de demanda por produto, situação de margem, sugestões "sem vendas" e "evitar desconto", paginação do histórico, `DOCUMENTACAO_TECNICA.md`
+- [x] Fase 12 — painel visual: rosca da saúde do estoque ligada à lista de riscos em dias, vendas por categoria (`Produto.categoria`), ranking e receita × margem no financeiro
 
 ## Fora do escopo desta versão
 

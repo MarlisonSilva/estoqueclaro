@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { inicioDaJanela, resumoMensal, totais } from "./financeiro";
+import { instanteNaLoja } from "../fuso";
 
-const hoje = new Date(2026, 9, 31, 15); // 31/out/2026
-const d = (ano: number, mes: number, dia: number) => new Date(ano, mes - 1, dia, 10);
+const hoje = instanteNaLoja(2026, 10, 31, 15); // 31/out/2026
+const d = (ano: number, mes: number, dia: number) => instanteNaLoja(ano, mes, dia, 10);
 
 describe("resumoMensal", () => {
   it("gera 12 meses, do mais antigo ao atual", () => {
@@ -42,6 +43,6 @@ describe("resumoMensal", () => {
 
 describe("inicioDaJanela", () => {
   it("é o dia 1 do mês mais antigo", () => {
-    expect(inicioDaJanela(hoje)).toEqual(new Date(2025, 10, 1));
+    expect(inicioDaJanela(hoje)).toEqual(new Date("2025-11-01T00:00:00-03:00"));
   });
 });

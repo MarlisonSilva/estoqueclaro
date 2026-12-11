@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dataHora, moeda, numero, ROTULO_TIPO_MOVIMENTACAO } from "@/lib/formatacao";
+import { data, dataHora, moeda, numero, ROTULO_TIPO_MOVIMENTACAO } from "@/lib/formatacao";
 import { deltaDoMovimento, type TipoMovimentacao } from "@/lib/regras/estoque";
 
 type Linha = {
@@ -10,6 +10,7 @@ type Linha = {
   custoTotal: number;
   motivo: string | null;
   data: Date;
+  validade?: Date | null;
   pedidoId: number | null;
   insumoId: number;
   insumo?: { nome: string; unidade: string };
@@ -66,6 +67,7 @@ export function TabelaMovimentacoes({ itens, unidade }: { itens: Linha[]; unidad
                 <td className="num">{moeda(m.custoTotal)}</td>
                 <td className="min-w-48 text-slate-600">
                   {m.motivo}
+                  {m.validade && <span className="ml-1 text-xs text-slate-500">· vence {data(m.validade)}</span>}
                   {m.pedidoId && (
                     <Link href={`/pedidos?id=${m.pedidoId}`} className="ml-1 text-marca hover:underline">
                       ver pedido
