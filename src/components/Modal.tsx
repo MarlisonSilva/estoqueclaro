@@ -1,12 +1,25 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /**
  * Botão que abre um modal (<dialog> nativo: Esc fecha, foco fica preso dentro).
  * Clique no fundo ou no × também fecha. O conteúdo remonta a cada abertura, para não reaproveitar erros da tentativa anterior.
  */
-export function Modal({ botao, titulo, descricao, children }: { botao: string; titulo: string; descricao?: string; children: ReactNode }) {
+export function Modal({
+  botao,
+  titulo,
+  descricao,
+  abertoAoCarregar,
+  children,
+}: {
+  botao: string;
+  titulo: string;
+  descricao?: string;
+  /** Abre já ao carregar a página (atalhos como ?nova=1). */
+  abertoAoCarregar?: boolean;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [chave, setChave] = useState(0);
@@ -16,6 +29,10 @@ export function Modal({ botao, titulo, descricao, children }: { botao: string; t
     ref.current?.showModal();
   };
   const fechar = () => ref.current?.close();
+
+  useEffect(() => {
+    if (abertoAoCarregar && !ref.current?.open) ref.current?.showModal();
+  }, [abertoAoCarregar]);
 
   return (
     <>

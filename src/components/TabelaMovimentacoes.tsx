@@ -16,12 +16,13 @@ type Linha = {
   insumo?: { nome: string; unidade: string };
 };
 
-const COR_TIPO: Record<string, string> = {
-  ENTRADA: "bg-emerald-100 text-emerald-800",
-  ESTORNO: "bg-sky-100 text-sky-800",
-  SAIDA_PRODUCAO: "bg-slate-100 text-slate-700",
-  PERDA: "bg-red-100 text-red-800",
-  AJUSTE: "bg-amber-100 text-amber-800",
+// Bolinha + rótulo (nunca só a cor), no mesmo formato do status dos pedidos.
+export const ESTILO_TIPO: Record<string, { pilula: string; ponto: string }> = {
+  ENTRADA: { pilula: "bg-emerald-50 text-emerald-800 ring-emerald-200", ponto: "bg-[#0ca30c]" },
+  SAIDA_PRODUCAO: { pilula: "bg-sky-50 text-sky-900 ring-sky-200", ponto: "bg-[#2a78d6]" },
+  PERDA: { pilula: "bg-red-50 text-red-800 ring-red-200", ponto: "bg-[#d03b3b]" },
+  AJUSTE: { pilula: "bg-amber-50 text-amber-900 ring-amber-200", ponto: "bg-[#fab219]" },
+  ESTORNO: { pilula: "bg-slate-100 text-slate-700 ring-slate-200", ponto: "bg-slate-400" },
 };
 
 /** Histórico de movimentações; a coluna de insumo some quando já se está na tela do insumo. */
@@ -36,41 +37,44 @@ export function TabelaMovimentacoes({ itens, unidade }: { itens: Linha[]; unidad
             {mostrarInsumo && <th>Insumo</th>}
             <th>Tipo</th>
             <th className="num">Quantidade</th>
-            <th className="num">Custo unit.</th>
-            <th className="num">Custo total</th>
-            <th>Motivo</th>
+            <th className="num">Custo</th>
+            <th>Detalhes</th>
           </tr>
         </thead>
         <tbody>
           {itens.map((m) => {
             const delta = deltaDoMovimento(m.tipo as TipoMovimentacao, m.quantidade);
+            const e = ESTILO_TIPO[m.tipo];
             return (
               <tr key={m.id}>
-                <td className="whitespace-nowrap">{dataHora(m.data)}</td>
+                <td className="whitespace-nowrap text-slate-600">{dataHora(m.data)}</td>
                 {mostrarInsumo && (
-                  <td>
-                    <Link href={`/insumos/${m.insumoId}`} className="hover:underline">
+                  <td className="min-w-40">
+                    <Link href={`/insumos/${m.insumoId}`} className="font-medium text-tinta hover:underline">
                       {m.insumo?.nome}
                     </Link>
                   </td>
                 )}
                 <td>
-                  <span className={`rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap ${COR_TIPO[m.tipo] ?? ""}`}>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ring-1 ${e?.pilula ?? "ring-slate-200"}`}>
+                    {e && <span aria-hidden className={`size-2 rounded-full ${e.ponto}`} />}
                     {ROTULO_TIPO_MOVIMENTACAO[m.tipo] ?? m.tipo}
                   </span>
                 </td>
-                <td className={`num ${delta < 0 ? "text-red-600" : "text-emerald-700"}`}>
+                <td className={`num font-semibold ${delta < 0 ? "text-red-700" : "text-emerald-700"}`}>
                   {delta > 0 ? "+" : ""}
-                  {numero(delta)} {unidade ?? m.insumo?.unidade}
+                  {numero(delta)} <span className="font-normal">{unidade ?? m.insumo?.unidade}</span>
                 </td>
-                <td className="num">{moeda(m.custoUnitario)}</td>
-                <td className="num">{moeda(m.custoTotal)}</td>
-                <td className="min-w-48 text-slate-600">
+                <td className="num">
+                  <span className="text-tinta">{moeda(m.custoTotal)}</span>
+                  <span className="block text-xs text-slate-400">{moeda(m.custoUnitario)} un</span>
+                </td>
+                <td className="min-w-48 text-sm text-slate-600">
                   {m.motivo}
-                  {m.validade && <span className="ml-1 text-xs text-slate-500">· vence {data(m.validade)}</span>}
+                  {m.validade && <span className="block text-xs text-slate-500">vence {data(m.validade)}</span>}
                   {m.pedidoId && (
-                    <Link href={`/pedidos?id=${m.pedidoId}`} className="ml-1 text-marca hover:underline">
-                      ver pedido
+                    <Link href={`/pedidos?id=${m.pedidoId}`} className="block text-xs text-marca hover:underline">
+                      pedido #{m.pedidoId}
                     </Link>
                   )}
                 </td>
@@ -79,7 +83,7 @@ export function TabelaMovimentacoes({ itens, unidade }: { itens: Linha[]; unidad
           })}
           {itens.length === 0 && (
             <tr>
-              <td colSpan={7} className="py-8 text-center text-slate-500">
+              <td colSpan={mostrarInsumo ? 6 : 5} className="py-8 text-center text-slate-500">
                 Nenhuma movimentação.
               </td>
             </tr>
