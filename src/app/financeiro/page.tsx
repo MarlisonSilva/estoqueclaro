@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { GraficoGanhosGastos } from "@/components/graficos/GraficoFinanceiro";
-import { LucroProdutos, RankingVendas } from "@/components/graficos/DesempenhoProdutos";
-import { ESTILO_MARGEM } from "@/components/graficos/GraficoMargens";
-import { COR_MARGEM } from "@/components/graficos/tema";
+import { DesempenhoProdutos } from "@/components/graficos/DesempenhoProdutos";
 import { ROTULO as ROTULO_SUGESTAO } from "@/components/SugestaoPreco";
 import { moeda, percentual } from "@/lib/formatacao";
 import type { Sugestao } from "@/lib/regras/vendas";
@@ -22,48 +20,61 @@ export default async function FinanceiroPage() {
   const { resumo, totais, vendas } = await resumoFinanceiro();
   const acoes = vendas.filter((v) => v.sugestao.tipo !== "MANTER");
 
-  const cards = [
+  const atual = resumo[resumo.length - 1];
+  const fechados = resumo.slice(0, -1).filter((m) => m.ganhos > 0 || m.gastos > 0);
+  const melhor = fechados.reduce<(typeof resumo)[number] | null>((m, x) => (!m || x.resultado > m.resultado ? x : m), null);
+  const pior = fechados.reduce<(typeof resumo)[number] | null>((m, x) => (!m || x.resultado < m.resultado ? x : m), null);
+  // De cada R$ 100 vendidos, quanto sobrou depois das compras de insumos.
+  const sobra = totais.ganhos > 0 ? totais.resultado / totais.ganhos : null;
+
+  const indicadores = [
     { rotulo: "Receitas", valor: moeda(totais.ganhos) },
     { rotulo: "Despesas", valor: moeda(totais.gastos) },
-    { rotulo: "Resultado", valor: moeda(totais.resultado), negativo: totais.resultado < 0 },
+    { rotulo: "Resultado", valor: moeda(totais.resultado), detalhe: sobra === null ? undefined : `${percentual(sobra)} da receita`, negativo: totais.resultado < 0 },
   ];
 
   return (
-    <div className="space-y-6">
-      <h1 className="titulo">Financeiro</h1>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="titulo">
+          Financeiro <span className="text-base font-normal text-slate-500">· últimos 12 meses</span>
+        </h1>
+        <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          {indicadores.map((k) => (
+            <li key={k.rotulo} className="flex items-baseline gap-1.5">
+              <span className="text-slate-500">{k.rotulo}</span>
+              <strong className={`text-lg tabular-nums ${k.negativo ? "text-red-700" : "text-tinta"}`}>{k.valor}</strong>
+              {k.detalhe && <span className="text-xs text-slate-400">{k.detalhe}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
 
-      <section className="cartao space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-          <h2 className="secao">Receitas × despesas · 12 meses</h2>
-          <dl className="flex flex-wrap gap-x-6 text-sm">
-            {cards.map((c) => (
-              <div key={c.rotulo} className="flex gap-1.5">
-                <dt className="text-slate-500">{c.rotulo}</dt>
-                <dd className={`font-semibold tabular-nums ${c.negativo ? "text-red-700" : "text-tinta"}`}>{c.valor}</dd>
-              </div>
-            ))}
-          </dl>
+      <section className="cartao space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h2 className="secao">Entrou × saiu, mês a mês</h2>
+          <p className="text-xs text-slate-500">
+            {atual && (
+              <>
+                {atual.rotulo} até agora:{" "}
+                <strong className={`tabular-nums ${atual.resultado < 0 ? "text-red-700" : "text-tinta"}`}>{moeda(atual.resultado)}</strong>
+              </>
+            )}
+            {melhor && pior && melhor !== pior && (
+              <>
+                {" "}· melhor mês {melhor.rotulo} (<span className="tabular-nums">{moeda(melhor.resultado)}</span>) · pior {pior.rotulo} (
+                <span className={`tabular-nums ${pior.resultado < 0 ? "text-red-700" : ""}`}>{moeda(pior.resultado)}</span>)
+              </>
+            )}
+          </p>
         </div>
         <GraficoGanhosGastos dados={resumo} />
+        <p className="text-xs text-slate-400">Receitas = pedidos concluídos no mês. Despesas = compras de insumos (entradas de estoque).</p>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="cartao">
-          <RankingVendas produtos={vendas} />
-        </section>
-        <section className="cartao space-y-2">
-          <h2 className="secao">Lucro por produto · 12 meses</h2>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-            {(["ABAIXO", "NA_META", "ACIMA"] as const).map((s) => (
-              <li key={s} className="flex items-center gap-1.5">
-                <span aria-hidden className="size-2.5 rounded-full" style={{ background: COR_MARGEM[s] }} />
-                {s === "ABAIXO" ? "Abaixo da meta" : ESTILO_MARGEM[s].rotulo}
-              </li>
-            ))}
-          </ul>
-          <LucroProdutos produtos={vendas} />
-        </section>
-      </div>
+      <section className="cartao">
+        <DesempenhoProdutos produtos={vendas} />
+      </section>
 
       <section className="cartao space-y-2">
         <h2 className="secao">Recomendações de preço</h2>

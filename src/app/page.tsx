@@ -57,7 +57,7 @@ export default async function Painel() {
             {(["ABAIXO", "NA_META", "ACIMA"] as const).map((s) => (
               <li key={s} className="flex items-center gap-1.5">
                 <span aria-hidden className={`h-2 w-3 rounded-sm ${ESTILO_MARGEM[s].barra}`} />
-                {s === "ABAIXO" ? "Abaixo da meta / sem lucro" : ESTILO_MARGEM[s].rotulo}
+                {ESTILO_MARGEM[s].rotulo}
               </li>
             ))}
             <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 bg-tinta" />meta do produto</li>
@@ -65,7 +65,7 @@ export default async function Painel() {
           <GraficoMargens dados={d.produtos} />
         </section>
 
-        <section className="cartao space-y-3">
+        <section className="cartao space-y-3 self-start">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="secao">Vendas por categoria · 12 meses</h2>
             <Link href="/produtos" className="link-acao">Produtos</Link>

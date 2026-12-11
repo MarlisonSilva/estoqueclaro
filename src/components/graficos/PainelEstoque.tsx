@@ -5,23 +5,14 @@ import { useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { numero, percentual } from "@/lib/formatacao";
 import type { Semaforo } from "@/lib/regras/alertas";
-import type { EstadoRisco, LinhaRisco } from "@/lib/regras/painel";
-import { COR_ESTADO, tooltipProps } from "./tema";
+import type { LinhaRisco } from "@/lib/regras/painel";
+import { COR_ESTADO, LEGENDA_ESTADO, tooltipProps } from "./tema";
 
 const SITUACOES: { s: Semaforo; rotulo: string }[] = [
   { s: "VERDE", rotulo: "Normal" },
   { s: "AMARELO", rotulo: "Compra recomendada" },
   { s: "VERMELHO", rotulo: "Crítico" },
   { s: "ZERADO", rotulo: "Esgotado" },
-];
-
-const LEGENDA: { e: EstadoRisco; rotulo: string }[] = [
-  { e: "VENCIDO", rotulo: "Vencido" },
-  { e: "ZERADO", rotulo: "Esgotado" },
-  { e: "VERMELHO", rotulo: "Acaba antes da entrega" },
-  { e: "VALIDADE", rotulo: "Vence antes de usar" },
-  { e: "AMARELO", rotulo: "Hora de comprar" },
-  { e: "VERDE", rotulo: "Normal" },
 ];
 
 type Filtro = Semaforo | "VALIDADE" | null;
@@ -134,17 +125,6 @@ export function PainelEstoque({ linhas }: { linhas: LinhaRisco[] }) {
           </h2>
           <Link href="/insumos" className="link-acao">Todos os insumos</Link>
         </div>
-        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-          {LEGENDA.map((x) => (
-            <li key={x.e} className="flex items-center gap-1.5">
-              <span aria-hidden className="h-2 w-3 rounded-sm" style={{ background: COR_ESTADO[x.e] }} />
-              {x.rotulo}
-            </li>
-          ))}
-          <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 bg-tinta" />prazo de entrega</li>
-          <li className="flex items-center gap-1.5"><span aria-hidden className="size-2 rotate-45" style={{ background: COR_ESTADO.VALIDADE }} />validade</li>
-        </ul>
-
         {visiveis.length === 0 ? (
           <p className="mt-6 text-sm text-slate-500">Nada nesta situação.</p>
         ) : (
@@ -204,6 +184,16 @@ export function PainelEstoque({ linhas }: { linhas: LinhaRisco[] }) {
             </ul>
           </>
         )}
+        <ul className="mt-3 flex border-t border-slate-100 pt-3 flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+          {LEGENDA_ESTADO.map((x) => (
+            <li key={x.e} className="flex items-center gap-1.5">
+              <span aria-hidden className="h-2 w-3 rounded-sm" style={{ background: COR_ESTADO[x.e] }} />
+              {x.rotulo}
+            </li>
+          ))}
+          <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 bg-tinta" />prazo de entrega</li>
+          <li className="flex items-center gap-1.5"><span aria-hidden className="size-2 rotate-45" style={{ background: COR_ESTADO.VALIDADE }} />validade</li>
+        </ul>
       </div>
     </div>
   );
