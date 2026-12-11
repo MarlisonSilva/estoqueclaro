@@ -1,13 +1,26 @@
 import Link from "next/link";
 import { GraficoGanhosGastos } from "@/components/graficos/GraficoFinanceiro";
-import { SugestaoPreco } from "@/components/SugestaoPreco";
-import { moeda, numero, percentual } from "@/lib/formatacao";
+import { LucroProdutos, RankingVendas } from "@/components/graficos/DesempenhoProdutos";
+import { ESTILO_MARGEM } from "@/components/graficos/GraficoMargens";
+import { COR_MARGEM } from "@/components/graficos/tema";
+import { ROTULO as ROTULO_SUGESTAO } from "@/components/SugestaoPreco";
+import { moeda, percentual } from "@/lib/formatacao";
+import type { Sugestao } from "@/lib/regras/vendas";
 import { resumoFinanceiro } from "@/services/financeiro";
 
 export const dynamic = "force-dynamic";
 
+const ESTILO_SUGESTAO: Record<Sugestao["tipo"], string> = {
+  AUMENTAR: "bg-red-50 text-red-700",
+  PROMOCAO: "bg-amber-50 text-amber-800",
+  REAJUSTE: "bg-sky-50 text-sky-800",
+  PARADO: "bg-slate-100 text-slate-600",
+  MANTER: "bg-slate-100 text-slate-600",
+};
+
 export default async function FinanceiroPage() {
   const { resumo, totais, vendas } = await resumoFinanceiro();
+  const acoes = vendas.filter((v) => v.sugestao.tipo !== "MANTER");
 
   const cards = [
     { rotulo: "Receitas", valor: moeda(totais.ganhos) },
@@ -34,43 +47,54 @@ export default async function FinanceiroPage() {
         <GraficoGanhosGastos dados={resumo} />
       </section>
 
-      <section className="cartao overflow-x-auto p-0 pt-4">
-        <h2 className="secao px-4">Produtos mais vendidos · 12 meses</h2>
-        <table className="tabela mt-3">
-          <thead>
-            <tr>
-              <th>Produto</th>
-              <th className="num">Unidades</th>
-              <th className="num">Receita</th>
-              <th className="num" title="Últimos 3 meses contra os mesmos meses do ano anterior">Vendas vs ano anterior</th>
-              <th className="num">Margem</th>
-              <th>Sugestão</th>
-            </tr>
-          </thead>
-          <tbody>
-            {vendas.map((v) => {
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="cartao">
+          <RankingVendas produtos={vendas} />
+        </section>
+        <section className="cartao space-y-2">
+          <h2 className="secao">Lucro por produto · 12 meses</h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+            {(["ABAIXO", "NA_META", "ACIMA"] as const).map((s) => (
+              <li key={s} className="flex items-center gap-1.5">
+                <span aria-hidden className="size-2.5 rounded-full" style={{ background: COR_MARGEM[s] }} />
+                {s === "ABAIXO" ? "Abaixo da meta" : ESTILO_MARGEM[s].rotulo}
+              </li>
+            ))}
+          </ul>
+          <LucroProdutos produtos={vendas} />
+        </section>
+      </div>
+
+      <section className="cartao space-y-2">
+        <h2 className="secao">Recomendações de preço</h2>
+        {acoes.length === 0 ? (
+          <p className="text-sm text-slate-500">Margens na meta e vendas estáveis: nenhuma mudança de preço indicada.</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {acoes.map((v) => {
+              const s = v.sugestao;
+              const novo = "preco" in s ? s.preco : null;
               return (
-                <tr key={v.id}>
-                  <td>
-                    <Link href={`/produtos/${v.id}`} className="font-medium text-tinta hover:underline">{v.nome}</Link>
-                  </td>
-                  <td className="num">{numero(v.unidades)}</td>
-                  <td className="num">{moeda(v.receita)}</td>
-                  <td className={`num ${v.variacao === null ? "text-slate-400" : v.variacao < 0 ? "text-red-700" : "text-emerald-700"}`}>
-                    {v.variacao === null ? "—" : `${v.variacao > 0 ? "+" : ""}${percentual(v.variacao)}`}
-                  </td>
-                  <td className={`num ${v.situacao === "PREJUIZO" || v.situacao === "ABAIXO" ? "font-semibold text-red-700" : ""}`}>
-                    {v.margemReal === null ? "—" : percentual(v.margemReal)}
-                    <span className="text-xs text-slate-400"> / {percentual(v.margemAlvo)}</span>
-                  </td>
-                  <td className="min-w-56 text-sm">
-                    <SugestaoPreco s={v.sugestao} motivo />
-                  </td>
-                </tr>
+                <li key={v.id}>
+                  <Link href={`/produtos/${v.id}`} className="block h-full space-y-2 rounded-lg border border-slate-200 p-3 hover:border-slate-300 hover:bg-slate-50">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-medium text-tinta">{v.nome}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ESTILO_SUGESTAO[s.tipo]}`}>{ROTULO_SUGESTAO[s.tipo]}</span>
+                    </span>
+                    <span className="flex items-baseline gap-2 tabular-nums">
+                      <span className={novo !== null ? "text-sm text-slate-500 line-through" : "text-lg font-semibold text-tinta"}>{moeda(v.preco)}</span>
+                      {novo !== null && <span className="text-lg font-semibold text-tinta">{moeda(novo)}</span>}
+                      {v.margemReal !== null && (
+                        <span className="ml-auto text-xs text-slate-500">margem {percentual(v.margemReal)} · meta {percentual(v.margemAlvo)}</span>
+                      )}
+                    </span>
+                    <span className="block text-xs text-slate-500">{s.motivo}</span>
+                  </Link>
+                </li>
               );
             })}
-          </tbody>
-        </table>
+          </ul>
+        )}
       </section>
     </div>
   );

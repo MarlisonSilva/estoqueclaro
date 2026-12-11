@@ -1,10 +1,12 @@
 // Seed do EstoqueClaro.
-// Simula 24 meses de operação da loja em memória, usando as mesmas regras puras
+// Reconstrói a operação da loja desde out/2024 a partir de prisma/dados/historico.json, usando as mesmas regras puras
 // do sistema (saldo nunca negativo, custo médio ponderado, perda da ficha técnica).
 // Assim o histórico gravado é consistente: saldo do insumo = soma das movimentações.
 // Os últimos 30 dias alimentam os alertas; os 12 meses mais recentes alimentam o financeiro;
 // os meses completos alimentam a previsão de consumo.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import {
   aplicarMovimento,
@@ -32,16 +34,24 @@ function mulberry32(semente: number) {
 const aleatorio = mulberry32(2024);
 const entre = (min: number, max: number) => min + Math.floor(aleatorio() * (max - min + 1));
 
-// 24 meses: a previsão mensal precisa de 12 meses completos + folga, e o 1º mês simulado nasce incompleto.
-const DIAS_SIMULADOS = 730;
+// Histórico da loja (docs/controle_financeiro.xlsx): vendas por mês e produto, e as compras de insumos.
+// Gerado por extração da planilha, sem maquinário e sem nomes de clientes.
+type Historico = {
+  vendasPorMes: Record<string, Record<string, number>>;
+  compras: { data: string; insumo: string; quantidade: number; valor: number }[];
+};
+const historico: Historico = JSON.parse(readFileSync(join(__dirname, "dados", "historico.json"), "utf-8"));
+
+const INICIO = new Date(2024, 9, 1, 12); // primeiras compras: out/2024
 const hoje = new Date();
 hoje.setHours(12, 0, 0, 0);
-const diaRelativo = (offset: number, hora = 10) => {
-  const d = new Date(hoje);
-  d.setDate(d.getDate() + offset);
-  d.setHours(hora, entre(0, 59), 0, 0);
-  return d;
+const DIA = 86400000;
+const noDia = (d: Date, hora: number) => {
+  const x = new Date(d);
+  x.setHours(hora, entre(0, 59), 0, 0);
+  return x;
 };
+const chaveMes = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
 // ---------------------------------------------------------------------------
 // Cadastro
@@ -52,130 +62,140 @@ type InsumoSeed = {
   nome: string;
   categoria: string;
   unidade: "un" | "folha" | "ml" | "m" | "kg";
-  custoBase: number;
+  custoBase: number; // custo de reposição quando não há compra anterior
   estoqueMinimo: number;
   prazoEntregaDias: number;
   gatilhoCompra: number; // compra quando o saldo cai abaixo disso
   lote: number; // quantidade comprada por vez
-  // Para o dashboard abrir com alertas: o gestor não repôs nos últimos N dias...
-  semCompraUltimosDias?: number;
-  // ...e a contagem física de hoje achou só esta quantidade ("estoque cego").
-  inventarioFinal?: number;
-  // Validade de cada lote comprado, em dias a partir da compra (sem = não vence).
-  validadeDias?: number;
+  validadeDias?: number; // validade de cada lote, em dias a partir da compra
 };
 
 const INSUMOS: InsumoSeed[] = [
-  { chave: "caneca", nome: "Caneca cilíndrica branca 325 ml", categoria: "Cerâmica", unidade: "un", custoBase: 6.5, estoqueMinimo: 24, prazoEntregaDias: 7, gatilhoCompra: 60, lote: 144 },
-  { chave: "caixa", nome: "Caixa de embalagem para caneca", categoria: "Embalagem", unidade: "un", custoBase: 1.2, estoqueMinimo: 30, prazoEntregaDias: 15, gatilhoCompra: 80, lote: 200, semCompraUltimosDias: 18, inventarioFinal: 75 },
-  { chave: "papelSub", nome: "Papel sublimático A4", categoria: "Papel", unidade: "folha", custoBase: 0.35, estoqueMinimo: 100, prazoEntregaDias: 5, gatilhoCompra: 150, lote: 500 },
-  { chave: "tintaSub", nome: "Tinta sublimática (refil)", categoria: "Tinta", unidade: "ml", custoBase: 0.45, estoqueMinimo: 200, prazoEntregaDias: 10, gatilhoCompra: 350, lote: 800, validadeDias: 180 },
-  { chave: "papelFoto", nome: "Papel fotográfico A4 180 g", categoria: "Papel", unidade: "folha", custoBase: 0.8, estoqueMinimo: 60, prazoEntregaDias: 5, gatilhoCompra: 90, lote: 200, validadeDias: 365 },
-  { chave: "offset", nome: "Papel offset A4 75 g (miolo)", categoria: "Papel", unidade: "folha", custoBase: 0.1, estoqueMinimo: 1500, prazoEntregaDias: 7, gatilhoCompra: 3000, lote: 5000 },
-  { chave: "laminacao", nome: "Filme de laminação BOPP", categoria: "Acabamento", unidade: "m", custoBase: 1.2, estoqueMinimo: 15, prazoEntregaDias: 7, gatilhoCompra: 25, lote: 100 },
-  { chave: "wireo", nome: "Espiral wire-o 1/4\"", categoria: "Encadernação", unidade: "un", custoBase: 0.9, estoqueMinimo: 40, prazoEntregaDias: 12, gatilhoCompra: 70, lote: 200, semCompraUltimosDias: 20, inventarioFinal: 22 },
-  { chave: "papelao", nome: "Papelão Paraná 1,5 mm (capa A4)", categoria: "Papel", unidade: "folha", custoBase: 1.1, estoqueMinimo: 30, prazoEntregaDias: 10, gatilhoCompra: 55, lote: 150 },
-  { chave: "tintaImp", nome: "Tinta corante para impressora (refil)", categoria: "Tinta", unidade: "ml", custoBase: 0.25, estoqueMinimo: 250, prazoEntregaDias: 7, gatilhoCompra: 400, lote: 1000, validadeDias: 240 },
-  { chave: "elastico", nome: "Elástico de fechamento", categoria: "Acabamento", unidade: "un", custoBase: 0.4, estoqueMinimo: 20, prazoEntregaDias: 12, gatilhoCompra: 35, lote: 100, semCompraUltimosDias: 25, inventarioFinal: 0 },
+  { chave: "canecaPorc", nome: "Caneca de porcelana branca 325 ml", categoria: "Cerâmica", unidade: "un", custoBase: 10.45, estoqueMinimo: 6, prazoEntregaDias: 10, gatilhoCompra: 10, lote: 24 },
+  { chave: "canecaCor", nome: "Caneca de porcelana interior e alça coloridos", categoria: "Cerâmica", unidade: "un", custoBase: 17, estoqueMinimo: 4, prazoEntregaDias: 10, gatilhoCompra: 6, lote: 12 },
+  { chave: "canecaPol", nome: "Caneca de polímero", categoria: "Polímero", unidade: "un", custoBase: 7.22, estoqueMinimo: 2, prazoEntregaDias: 10, gatilhoCompra: 3, lote: 10 },
+  { chave: "canecaAlu", nome: "Caneca chopp de alumínio", categoria: "Alumínio", unidade: "un", custoBase: 12.63, estoqueMinimo: 2, prazoEntregaDias: 12, gatilhoCompra: 3, lote: 10 },
+  { chave: "garrafa", nome: "Garrafa de alumínio 700 ml", categoria: "Alumínio", unidade: "un", custoBase: 23.32, estoqueMinimo: 2, prazoEntregaDias: 12, gatilhoCompra: 3, lote: 10 },
+  { chave: "qc", nome: "Quebra-cabeça para sublimação", categoria: "Quebra-cabeça", unidade: "un", custoBase: 4.18, estoqueMinimo: 3, prazoEntregaDias: 10, gatilhoCompra: 4, lote: 10 },
+  { chave: "papelSub", nome: "Papel transfer sublimático A4", categoria: "Papel", unidade: "folha", custoBase: 0.45, estoqueMinimo: 20, prazoEntregaDias: 7, gatilhoCompra: 30, lote: 100 },
+  { chave: "tintaSub", nome: "Tinta sublimática", categoria: "Tinta", unidade: "ml", custoBase: 0.3, estoqueMinimo: 100, prazoEntregaDias: 10, gatilhoCompra: 150, lote: 400, validadeDias: 180 },
+  { chave: "caixa", nome: "Caixinha para caneca", categoria: "Embalagem", unidade: "un", custoBase: 0.72, estoqueMinimo: 10, prazoEntregaDias: 15, gatilhoCompra: 15, lote: 100 },
+  { chave: "saquinho", nome: "Sacola kraft para presente", categoria: "Embalagem", unidade: "un", custoBase: 0.6, estoqueMinimo: 5, prazoEntregaDias: 10, gatilhoCompra: 8, lote: 50 },
+  { chave: "wireo", nome: "Espiral wire-o A4", categoria: "Encadernação", unidade: "un", custoBase: 5.5, estoqueMinimo: 3, prazoEntregaDias: 12, gatilhoCompra: 5, lote: 25 },
+  { chave: "papelao", nome: "Papelão Paraná 1,5 mm (capa A4)", categoria: "Papel", unidade: "folha", custoBase: 1.1, estoqueMinimo: 6, prazoEntregaDias: 10, gatilhoCompra: 8, lote: 30 },
+  { chave: "papelFoto", nome: "Papel fotográfico A4 180 g", categoria: "Papel", unidade: "folha", custoBase: 0.8, estoqueMinimo: 10, prazoEntregaDias: 5, gatilhoCompra: 15, lote: 50, validadeDias: 365 },
+  { chave: "offset", nome: "Papel sulfite A4 75 g (miolo)", categoria: "Papel", unidade: "folha", custoBase: 0.1, estoqueMinimo: 300, prazoEntregaDias: 7, gatilhoCompra: 500, lote: 1000 },
+  { chave: "laminacao", nome: "Filme de laminação BOPP", categoria: "Acabamento", unidade: "m", custoBase: 1.2, estoqueMinimo: 3, prazoEntregaDias: 7, gatilhoCompra: 5, lote: 20 },
+  { chave: "tintaImp", nome: "Tinta corante para impressora", categoria: "Tinta", unidade: "ml", custoBase: 0.25, estoqueMinimo: 50, prazoEntregaDias: 7, gatilhoCompra: 80, lote: 280, validadeDias: 240 },
 ];
 
 type ProdutoSeed = {
   chave: string;
   nome: string;
-  custoOperacional: number;
+  categoria: string;
   margemAlvo: number;
   precoVenda: number;
-  demandaDiaria: number; // média de pedidos por dia
-  qtdPorPedido: [number, number];
   itens: { insumo: string; quantidade: number; perda: number }[];
 };
 
+// Estampa por sublimação: 1 folha de transfer e 2 ml de tinta por peça.
+const estampa = [
+  { insumo: "papelSub", quantidade: 1, perda: 0.05 },
+  { insumo: "tintaSub", quantidade: 2, perda: 0.1 },
+];
+const caneca = (chave: string, nome: string, insumo: string, preco: number, margemAlvo: number, extra?: "caixa" | "saquinho"): ProdutoSeed => ({
+  chave,
+  nome: extra ? `${nome} + ${extra === "caixa" ? "caixinha" : "saquinho"}` : nome,
+  categoria: "Canecas",
+  margemAlvo,
+  precoVenda: preco,
+  itens: [{ insumo, quantidade: 1, perda: 0 }, ...estampa, ...(extra ? [{ insumo: extra, quantidade: 1, perda: 0 }] : [])],
+});
+
+// Preços da planilha; embalagem de presente +R$ 5 (caixinha) ou +R$ 2 (saquinho).
+// Cadernos pela calculadora de produção: preço = custo + máx(120% do custo, R$ 25).
 const PRODUTOS: ProdutoSeed[] = [
+  caneca("porc", "Caneca de porcelana personalizada", "canecaPorc", 25, 0.5),
+  caneca("porc_caixa", "Caneca de porcelana personalizada", "canecaPorc", 30, 0.5, "caixa"),
+  caneca("porc_saco", "Caneca de porcelana personalizada", "canecaPorc", 27, 0.5, "saquinho"),
+  caneca("cor", "Caneca interior colorido personalizada", "canecaCor", 30, 0.45),
+  caneca("cor_caixa", "Caneca interior colorido personalizada", "canecaCor", 35, 0.45, "caixa"),
+  caneca("pol", "Caneca de polímero personalizada", "canecaPol", 15, 0.4),
+  caneca("pol_caixa", "Caneca de polímero personalizada", "canecaPol", 20, 0.4, "caixa"),
+  caneca("alu", "Caneca de alumínio personalizada", "canecaAlu", 25, 0.45),
+  { chave: "garrafa", nome: "Garrafa de alumínio personalizada", categoria: "Garrafas", margemAlvo: 0.4, precoVenda: 40, itens: [{ insumo: "garrafa", quantidade: 1, perda: 0 }, ...estampa] },
+  { chave: "qc", nome: "Quebra-cabeça personalizado", categoria: "Quebra-cabeças", margemAlvo: 0.5, precoVenda: 15, itens: [{ insumo: "qc", quantidade: 1, perda: 0.05 }, ...estampa] },
   {
-    chave: "caneca",
-    nome: "Caneca sublimada personalizada",
-    custoOperacional: 2.5,
-    margemAlvo: 0.5,
-    precoVenda: 35,
-    demandaDiaria: 1.6,
-    qtdPorPedido: [1, 4],
-    itens: [
-      { insumo: "caneca", quantidade: 1, perda: 0 },
-      { insumo: "caixa", quantidade: 1, perda: 0 },
-      { insumo: "papelSub", quantidade: 1, perda: 0.05 },
-      { insumo: "tintaSub", quantidade: 2, perda: 0.1 },
-    ],
-  },
-  {
-    chave: "cadernoA5",
-    nome: "Caderno A5 personalizado",
-    custoOperacional: 6,
-    margemAlvo: 0.45,
-    precoVenda: 45,
-    demandaDiaria: 0.7,
-    qtdPorPedido: [1, 3],
-    itens: [
-      { insumo: "papelao", quantidade: 1, perda: 0.05 },
-      { insumo: "papelFoto", quantidade: 1, perda: 0.08 },
-      { insumo: "laminacao", quantidade: 0.35, perda: 0.05 },
-      { insumo: "offset", quantidade: 40, perda: 0.03 },
-      { insumo: "wireo", quantidade: 1, perda: 0 },
-      { insumo: "tintaImp", quantidade: 4, perda: 0.1 },
-    ],
-  },
-  {
-    chave: "cadernoUni",
+    chave: "cadUni",
     nome: "Caderno universitário personalizado",
-    custoOperacional: 9,
+    categoria: "Cadernos",
     margemAlvo: 0.45,
-    precoVenda: 69,
-    demandaDiaria: 0.4,
-    qtdPorPedido: [1, 2],
+    precoVenda: 43.5,
     itens: [
       { insumo: "papelao", quantidade: 2, perda: 0.05 },
       { insumo: "papelFoto", quantidade: 2, perda: 0.08 },
       { insumo: "laminacao", quantidade: 0.6, perda: 0.05 },
-      { insumo: "offset", quantidade: 96, perda: 0.03 },
       { insumo: "wireo", quantidade: 1, perda: 0 },
-      { insumo: "tintaImp", quantidade: 8, perda: 0.1 },
+      { insumo: "tintaImp", quantidade: 10, perda: 0.1 },
+      { insumo: "offset", quantidade: 100, perda: 0.03 },
     ],
   },
   {
-    chave: "agenda",
-    nome: "Agenda personalizada",
-    custoOperacional: 8,
-    margemAlvo: 0.45,
-    // Preço praticado abaixo do sugerido: o sistema deve mostrar a margem real menor.
-    precoVenda: 42,
-    demandaDiaria: 0.35,
-    qtdPorPedido: [1, 2],
+    chave: "cadA5",
+    nome: "Caderno A5 personalizado",
+    categoria: "Cadernos",
+    margemAlvo: 0.55,
+    precoVenda: 35.75,
     itens: [
       { insumo: "papelao", quantidade: 1, perda: 0.05 },
       { insumo: "papelFoto", quantidade: 1, perda: 0.08 },
-      { insumo: "laminacao", quantidade: 0.35, perda: 0.05 },
-      { insumo: "offset", quantidade: 90, perda: 0.03 },
-      { insumo: "wireo", quantidade: 1, perda: 0 },
-      { insumo: "elastico", quantidade: 1, perda: 0 },
-      { insumo: "tintaImp", quantidade: 10, perda: 0.1 },
+      { insumo: "laminacao", quantidade: 0.3, perda: 0.05 },
+      { insumo: "wireo", quantidade: 0.5, perda: 0 },
+      { insumo: "tintaImp", quantidade: 5, perda: 0.1 },
+      { insumo: "offset", quantidade: 50, perda: 0.03 },
     ],
   },
 ];
 
 // ---------------------------------------------------------------------------
-// Simulação em memória
+// Vendas por mês: planilha onde há registro; nos meses sem registro, o mesmo mês do ano anterior ±15%.
+// Cadernos começam em jan/2026 (primeira compra de wire-o), de 2 a 6 por mês.
+// Depois de dobrar, mês em que um produto não vendeu recebe 1 ou 2 unidades.
+// Tudo em dobro, espalhado pelos dias do mês.
 // ---------------------------------------------------------------------------
 
-type Estado = { saldo: number; custo: number };
-type MovSim = {
-  insumo: string;
-  tipo: TipoMovimentacao;
-  quantidade: number;
-  custoUnitario: number;
-  motivo: string;
-  data: Date;
-  validade?: Date;
-  pedido?: number; // índice do pedido simulado
-};
+const vendasDoMes = new Map<string, Record<string, number>>();
+for (let d = new Date(INICIO); d <= hoje; d = new Date(d.getFullYear(), d.getMonth() + 1, 1, 12)) {
+  const mes = chaveMes(d);
+  const anoAntes = vendasDoMes.get(chaveMes(new Date(d.getFullYear() - 1, d.getMonth(), 1)));
+  let qtd: Record<string, number> = historico.vendasPorMes[mes] ?? {};
+  if (!historico.vendasPorMes[mes] && anoAntes) {
+    const diasNoMes = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const fracao = mes === chaveMes(hoje) ? hoje.getDate() / diasNoMes : 1;
+    qtd = Object.fromEntries(Object.entries(anoAntes).map(([k, n]) => [k, Math.round(((n / 2) * (0.85 + aleatorio() * 0.3)) * fracao)]));
+  }
+  qtd = { ...qtd };
+  delete qtd.cadUni;
+  delete qtd.cadA5;
+  if (d >= new Date(2026, 0, 1)) {
+    const cadernos = entre(2, 6);
+    qtd.cadUni = entre(0, cadernos);
+    qtd.cadA5 = cadernos - qtd.cadUni;
+  }
+  vendasDoMes.set(mes, Object.fromEntries(Object.entries(qtd).map(([k, n]) => [k, n * 2])));
+}
+
+const preenchidos = new Set<string>();
+// Nenhum produto fica um mês sem vender: mês vazio recebe 1 ou 2 unidades (cadernos, a partir de jan/2026).
+for (const [mes, qtd] of vendasDoMes) {
+  for (const p of PRODUTOS) {
+    if (p.categoria === "Cadernos" && mes < "2026-01") continue;
+    if (qtd[p.chave]) continue;
+    qtd[p.chave] = entre(1, 2);
+    preenchidos.add(`${mes}|${p.chave}`);
+  }
+}
+
 type PedidoSim = {
   produto: string;
   cliente: string;
@@ -184,41 +204,74 @@ type PedidoSim = {
   status: "AGUARDANDO_ARTE" | "EM_PRODUCAO" | "CONCLUIDO" | "CANCELADO";
   criadoEm: Date;
   concluidoEm?: Date;
+  semCancelar?: boolean; // venda que garante o mês: não entra no sorteio de cancelamento
 };
 
 const CLIENTES = [
-  "Ana Souza", "Bruno Lima", "Carla Mendes", "Escola Pequeno Saber", "Diego Rocha",
-  "Fernanda Alves", "Clínica Sorriso", "Gabriel Costa", "Helena Martins", "Igreja Boa Nova",
-  "Juliana Pereira", "Lucas Ribeiro", "Mariana Dias", "Padaria Pão Quente", "Rafael Nunes",
+  "Ana Souza", "Bruno Lima", "Carla Mendes", "Diego Rocha", "Fernanda Alves", "Gabriel Costa",
+  "Helena Martins", "Juliana Pereira", "Lucas Ribeiro", "Mariana Dias", "Rafael Nunes", "Paula Freitas",
 ];
 
-const estado = new Map<string, Estado>();
-const movs: MovSim[] = [];
 const pedidos: PedidoSim[] = [];
-const insumoPorChave = new Map(INSUMOS.map((i) => [i.chave, i]));
+const produtoPorChave = new Map(PRODUTOS.map((p) => [p.chave, p]));
+for (const [mes, qtd] of vendasDoMes) {
+  const [ano, m] = mes.split("-").map(Number);
+  const ultimoDia = mes === chaveMes(hoje) ? hoje.getDate() : new Date(ano, m, 0).getDate();
+  for (const [chave, total] of Object.entries(qtd)) {
+    const p = produtoPorChave.get(chave)!;
+    for (let resta = total; resta > 0; ) {
+      const q = Math.min(resta, aleatorio() < 0.2 ? 2 : 1);
+      resta -= q;
+      pedidos.push({
+        produto: chave,
+        cliente: CLIENTES[entre(0, CLIENTES.length - 1)],
+        quantidade: q,
+        precoUnitario: p.precoVenda,
+        status: "AGUARDANDO_ARTE",
+        criadoEm: noDia(new Date(ano, m - 1, entre(1, ultimoDia)), entre(8, 18)),
+        semCancelar: preenchidos.has(`${mes}|${chave}`),
+      });
+    }
+  }
+}
+pedidos.sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime());
 
-// Inflação leve: insumos ficam ~8% mais caros por ano, com ruído de ±4%.
-const custoDaCompra = (i: InsumoSeed, dia: number) =>
-  arredondarCusto(i.custoBase * (1 + 0.08 * ((dia + DIAS_SIMULADOS) / 365)) * (0.96 + aleatorio() * 0.08));
+// ---------------------------------------------------------------------------
+// Simulação dia a dia: compras da planilha, produção e reposição
+// ---------------------------------------------------------------------------
+
+type Estado = { saldo: number; custo: number; ultimoCusto: number; ultimaQtd: number };
+type MovSim = {
+  insumo: string;
+  tipo: TipoMovimentacao;
+  quantidade: number;
+  custoUnitario: number;
+  motivo: string;
+  data: Date;
+  validade?: Date;
+  pedido?: number;
+};
+
+const estado = new Map<string, Estado>(INSUMOS.map((i) => [i.chave, { saldo: 0, custo: 0, ultimoCusto: i.custoBase, ultimaQtd: i.lote }]));
+const movs: MovSim[] = [];
+const insumoPorChave = new Map(INSUMOS.map((i) => [i.chave, i]));
 
 function registrar(chave: string, tipo: TipoMovimentacao, quantidade: number, data: Date, motivo: string, custoEntrada?: number, pedido?: number, validade?: Date) {
   const e = estado.get(chave)!;
   const qtd = arredondarQtd(quantidade);
-  if (tipo === "ENTRADA") e.custo = custoMedioPonderado(e.saldo, e.custo, qtd, custoEntrada!);
+  if (tipo === "ENTRADA") {
+    e.custo = custoMedioPonderado(e.saldo, e.custo, qtd, custoEntrada!);
+    e.ultimoCusto = custoEntrada!;
+    e.ultimaQtd = qtd;
+  }
   e.saldo = aplicarMovimento(e.saldo, tipo, qtd); // lança se ficar negativo
   movs.push({ insumo: chave, tipo, quantidade: qtd, custoUnitario: tipo === "ENTRADA" ? custoEntrada! : e.custo, motivo, data, pedido, validade });
 }
 
-function comprar(i: InsumoSeed, dia: number, motivo = "Compra de reposição") {
-  const validade = i.validadeDias ? diaRelativo(dia + i.validadeDias, 12) : undefined;
-  registrar(i.chave, "ENTRADA", i.lote, diaRelativo(dia, 9), motivo, custoDaCompra(i, dia), undefined, validade);
-}
-
-// Estoque inicial: uma compra de abertura para cada insumo.
-for (const i of INSUMOS) {
-  estado.set(i.chave, { saldo: 0, custo: 0 });
-  const validade = i.validadeDias ? diaRelativo(-DIAS_SIMULADOS - 1 + i.validadeDias, 12) : undefined;
-  registrar(i.chave, "ENTRADA", i.lote, diaRelativo(-DIAS_SIMULADOS - 1, 9), "Estoque inicial", custoDaCompra(i, -DIAS_SIMULADOS), undefined, validade);
+// Reposição: mesma quantidade e preço da última compra.
+function comprar(i: InsumoSeed, dia: Date, quantidade = estado.get(i.chave)!.ultimaQtd, custo = estado.get(i.chave)!.ultimoCusto) {
+  const validade = i.validadeDias ? new Date(dia.getTime() + i.validadeDias * DIA) : undefined;
+  registrar(i.chave, "ENTRADA", quantidade, noDia(dia, 9), "Compra", arredondarCusto(custo), undefined, validade);
 }
 
 /** Necessidade total de insumos para um pedido, já com perda. */
@@ -226,118 +279,60 @@ function necessidade(p: ProdutoSeed, qtd: number) {
   return p.itens.map((it) => ({ insumo: it.insumo, quantidade: quantidadeComPerda(it.quantidade * qtd, it.perda) }));
 }
 
-const podeComprar = (i: InsumoSeed, dia: number) => !i.semCompraUltimosDias || dia < -i.semCompraUltimosDias;
-
-function produzir(idx: number, dia: number): boolean {
+function produzir(idx: number, dia: Date) {
   const ped = pedidos[idx];
-  const prod = PRODUTOS.find((p) => p.chave === ped.produto)!;
-  const nec = necessidade(prod, ped.quantidade);
-  // Compra emergencial se faltar algo (quando o gestor ainda está repondo aquele insumo).
+  const nec = necessidade(produtoPorChave.get(ped.produto)!, ped.quantidade);
   for (const n of nec) {
     const i = insumoPorChave.get(n.insumo)!;
-    while (estado.get(n.insumo)!.saldo < n.quantidade && podeComprar(i, dia)) comprar(i, dia, "Compra emergencial");
+    while (estado.get(n.insumo)!.saldo < n.quantidade) comprar(i, dia);
   }
-  if (nec.some((n) => estado.get(n.insumo)!.saldo < n.quantidade)) return false;
-  for (const n of nec) registrar(n.insumo, "SAIDA_PRODUCAO", n.quantidade, diaRelativo(dia, 14), `Produção do pedido`, undefined, idx);
-  return true;
+  for (const n of nec) registrar(n.insumo, "SAIDA_PRODUCAO", n.quantidade, noDia(dia, 14), "Produção do pedido", undefined, idx);
 }
 
-// Dezembro/janeiro vendem mais agendas e canecas (fim de ano / volta às aulas).
-function sazonalidade(data: Date, produto: string) {
-  const m = data.getMonth();
-  if (produto === "agenda" && (m === 11 || m === 0)) return 3;
-  if (produto === "caneca" && (m === 11 || m === 4)) return 1.6;
-  if (produto.startsWith("caderno") && (m === 0 || m === 1)) return 1.8;
-  return 1;
-}
+const comprasPorDia = new Map<string, Historico["compras"]>();
+for (const c of historico.compras) comprasPorDia.set(c.data, [...(comprasPorDia.get(c.data) ?? []), c]);
+const isoDia = (d: Date) => `${chaveMes(d)}-${String(d.getDate()).padStart(2, "0")}`;
+const saidaDoPedido = new Map<number, Date>();
 
-for (let dia = -DIAS_SIMULADOS; dia <= 0; dia++) {
-  const data = diaRelativo(dia);
-
-  // 1) Novos pedidos do dia.
-  for (const p of PRODUTOS) {
-    const media = p.demandaDiaria * sazonalidade(data, p.chave);
-    let n = Math.floor(media) + (aleatorio() < media % 1 ? 1 : 0);
-    while (n-- > 0) {
-      const qtd = aleatorio() < 0.05 ? entre(10, 20) : entre(...p.qtdPorPedido); // às vezes pedido corporativo
-      pedidos.push({
-        produto: p.chave,
-        cliente: CLIENTES[entre(0, CLIENTES.length - 1)],
-        quantidade: qtd,
-        precoUnitario: p.precoVenda,
-        status: "AGUARDANDO_ARTE",
-        criadoEm: diaRelativo(dia, entre(8, 18)),
-      });
-    }
-  }
+for (let dia = new Date(INICIO); dia <= hoje; dia = new Date(dia.getTime() + DIA)) {
+  // 1) Compras registradas na planilha.
+  for (const c of comprasPorDia.get(isoDia(dia)) ?? []) comprar(insumoPorChave.get(c.insumo)!, dia, c.quantidade, c.valor / c.quantidade);
 
   // 2) Pedidos com arte aprovada (1 dia depois) entram em produção; ~3% são cancelados antes.
+  const recente = hoje.getTime() - dia.getTime() < 3 * DIA;
   pedidos.forEach((ped, idx) => {
-    if (ped.status !== "AGUARDANDO_ARTE") return;
-    const idade = Math.round((data.getTime() - ped.criadoEm.getTime()) / 86400000);
-    if (idade < 1 || (dia > -3 && aleatorio() < 0.5)) return; // os mais recentes ficam aguardando arte
-    if (aleatorio() < 0.03) {
+    if (ped.status !== "AGUARDANDO_ARTE" || ped.criadoEm >= dia) return;
+    if (dia.getTime() - ped.criadoEm.getTime() < DIA / 2 || (recente && aleatorio() < 0.5)) return;
+    if (!ped.semCancelar && aleatorio() < 0.03) {
       ped.status = "CANCELADO";
       return;
     }
-    if (produzir(idx, dia)) ped.status = "EM_PRODUCAO";
+    produzir(idx, dia);
+    ped.status = "EM_PRODUCAO";
+    saidaDoPedido.set(idx, dia);
   });
 
-  // 3) Pedidos em produção há 2 dias são concluídos (entram no financeiro).
+  // 3) Em produção há 2 dias: concluído (entra no financeiro).
   pedidos.forEach((ped, idx) => {
-    if (ped.status !== "EM_PRODUCAO") return;
-    const saida = movs.find((m) => m.pedido === idx);
-    if (!saida) return;
-    const dias = Math.round((data.getTime() - saida.data.getTime()) / 86400000);
-    if (dias >= 2) {
+    const saida = saidaDoPedido.get(idx);
+    if (ped.status === "EM_PRODUCAO" && saida && dia.getTime() - saida.getTime() >= 2 * DIA) {
       ped.status = "CONCLUIDO";
-      ped.concluidoEm = diaRelativo(dia, 17);
+      ped.concluidoEm = noDia(dia, 17);
     }
   });
 
-  // 4) Perdas esporádicas: impressão errada, caneca quebrada.
-  if (aleatorio() < 0.12) {
-    const opcoes: [string, number, string][] = [
-      ["caneca", entre(1, 2), "Caneca quebrou na prensa"],
-      ["papelSub", entre(2, 6), "Impressão sublimática com falha"],
-      ["papelFoto", entre(1, 3), "Capa impressa com cor errada"],
-      ["laminacao", 0.5, "Filme enrugou na laminadora"],
-    ];
-    const [chave, qtd, motivo] = opcoes[entre(0, opcoes.length - 1)];
-    if (estado.get(chave)!.saldo >= qtd) registrar(chave, "PERDA", qtd, diaRelativo(dia, 16), motivo);
+  // 4) Perdas esporádicas.
+  if (aleatorio() < 0.04) {
+    const [chave, qtd, motivo] = aleatorio() < 0.5 ? ["canecaPorc", 1, "Caneca quebrou na prensa"] : ["papelSub", entre(1, 3), "Impressão sublimática com falha"];
+    if (estado.get(chave as string)!.saldo >= (qtd as number)) registrar(chave as string, "PERDA", qtd as number, noDia(dia, 16), motivo as string);
   }
 
-  // 5) Inventário mensal: pequeno ajuste de contagem no papel offset.
-  if (data.getDate() === 1 && estado.get("offset")!.saldo > 50) {
-    registrar("offset", "AJUSTE", -entre(5, 30), diaRelativo(dia, 18), "Inventário mensal: diferença de contagem");
-  }
-
-  // 6) Reposição de fim do dia.
+  // 5) Reposição de fim do dia, só para insumos já em uso.
   for (const i of INSUMOS) {
-    if (estado.get(i.chave)!.saldo < i.gatilhoCompra && podeComprar(i, dia)) comprar(i, dia);
+    const e = estado.get(i.chave)!;
+    if (movs.some((m) => m.insumo === i.chave) && e.saldo < i.gatilhoCompra) comprar(i, dia);
   }
 }
-
-// Inventário de hoje: caixas fechadas tinham menos do que o sistema dizia.
-for (const i of INSUMOS) {
-  const saldo = estado.get(i.chave)!.saldo;
-  if (i.inventarioFinal !== undefined && saldo > i.inventarioFinal) {
-    registrar(i.chave, "AJUSTE", i.inventarioFinal - saldo, diaRelativo(0, 8), "Inventário: contagem física abaixo do sistema");
-  }
-}
-
-// Um pedido em produção cancelado nos últimos dias: gera estorno das saídas.
-const idxCancelar = pedidos.findLastIndex((p) => p.status === "EM_PRODUCAO");
-if (idxCancelar >= 0) {
-  for (const s of movs.filter((m) => m.pedido === idxCancelar && m.tipo === "SAIDA_PRODUCAO")) {
-    registrar(s.insumo, "ESTORNO", s.quantidade, diaRelativo(0, 11), "Estorno: pedido cancelado pelo cliente", undefined, idxCancelar);
-  }
-  pedidos[idxCancelar].status = "CANCELADO";
-}
-
-// O último lote de tinta corante veio com validade curta: vence antes de ser todo usado.
-const ultimaTinta = movs.findLast((m) => m.insumo === "tintaImp" && m.tipo === "ENTRADA");
-if (ultimaTinta) ultimaTinta.validade = diaRelativo(12, 12);
 
 // ---------------------------------------------------------------------------
 // Gravação
@@ -364,7 +359,7 @@ async function main() {
         estoqueMinimo: i.estoqueMinimo,
         custoUnitario: e.custo,
         prazoEntregaDias: i.prazoEntregaDias,
-        criadoEm: diaRelativo(-DIAS_SIMULADOS - 1, 8),
+        criadoEm: INICIO,
       },
     });
     idInsumo.set(i.chave, criado.id);
@@ -375,7 +370,8 @@ async function main() {
     const criado = await prisma.produto.create({
       data: {
         nome: p.nome,
-        custoOperacional: p.custoOperacional,
+        categoria: p.categoria,
+        custoOperacional: 0,
         margemAlvo: p.margemAlvo,
         precoVenda: p.precoVenda,
         itens: {

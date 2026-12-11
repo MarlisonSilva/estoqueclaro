@@ -1,7 +1,7 @@
 // Previsões mensais: consumo de insumos e demanda de produtos. O banco agrega por mês; as regras puras preveem.
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { FUSO, inicioDoMes } from "@/lib/fuso";
+import { FUSO, inicioDoMes, partesNaLoja } from "@/lib/fuso";
 import { agruparPorMes, analisarPrevisao, MESES_HISTORICO, type PontoSerie } from "@/lib/regras/previsao";
 
 type LinhaMes = { id: number; mes: string; total: number };
@@ -9,29 +9,43 @@ type LinhaMes = { id: number; mes: string; total: number };
 /** "AAAA-MM" → instante no meio do mês, para `agruparPorMes` cair no mês certo em qualquer fuso. */
 const meioDoMes = (mes: string) => new Date(`${mes}-15T15:00:00Z`);
 
-/** Linhas agregadas → série mensal por id (meses sem movimento = 0). */
-function seriesPorId(linhas: LinhaMes[], hoje: Date, meses: number) {
+/** Meses completos de "AAAA-MM" até o mês anterior ao de `hoje` (inclusive). */
+function mesesDesde(mes: string, hoje: Date) {
+  const { ano, mes: m } = partesNaLoja(hoje);
+  const [a0, m0] = mes.split("-").map(Number);
+  return (ano - a0) * 12 + (m - m0);
+}
+
+/**
+ * Linhas agregadas → série mensal por id (meses sem movimento = 0).
+ * Sem `meses`: cada série começa no primeiro mês com valor positivo do id (histórico inteiro, sem zeros à frente).
+ */
+function seriesPorId(linhas: LinhaMes[], hoje: Date, meses?: number) {
   const porId = new Map<number, LinhaMes[]>();
   for (const l of linhas) porId.set(l.id, [...(porId.get(l.id) ?? []), l]);
   const series = new Map<number, PontoSerie[]>();
   for (const [id, ls] of porId) {
-    series.set(id, agruparPorMes(ls.map((l) => ({ tipo: "SAIDA_PRODUCAO", quantidade: l.total, data: meioDoMes(l.mes) })), hoje, meses));
+    const positivos = ls.filter((l) => l.total > 0).map((l) => l.mes).sort();
+    const n = meses ?? (positivos.length > 0 ? mesesDesde(positivos[0], hoje) : MESES_HISTORICO);
+    series.set(id, agruparPorMes(ls.map((l) => ({ tipo: "SAIDA_PRODUCAO", quantidade: l.total, data: meioDoMes(l.mes) })), hoje, n));
   }
   return series;
 }
 
 /**
- * Consumo mensal líquido (saída + perda − estorno) dos `meses` meses completos, por insumo.
- * Uma consulta agregada no banco: o painel não precisa trazer milhares de movimentações.
+ * Consumo mensal líquido (saída + perda − estorno) por insumo, uma consulta agregada no banco.
+ * Sem `meses`: todo o histórico desde o primeiro consumo do insumo. O consumo da loja é estável e ruidoso,
+ * então série longa deixa a suavização com α baixo (média longa) vencer em vez de médias curtas que oscilam.
  */
-export async function seriesDeConsumo(hoje = new Date(), insumoId?: number, meses = MESES_HISTORICO) {
+export async function seriesDeConsumo(hoje = new Date(), insumoId?: number, meses?: number) {
   const linhas = await prisma.$queryRaw<LinhaMes[]>`
     SELECT "insumoId" AS id,
            to_char(("data" AT TIME ZONE 'UTC') AT TIME ZONE ${FUSO}, 'YYYY-MM') AS mes,
            SUM(CASE WHEN tipo = 'ESTORNO' THEN -quantidade ELSE quantidade END)::float AS total
     FROM "Movimentacao"
     WHERE tipo IN ('SAIDA_PRODUCAO', 'PERDA', 'ESTORNO')
-      AND "data" >= ${inicioDoMes(hoje, -meses)} AND "data" < ${inicioDoMes(hoje)}
+      AND "data" < ${inicioDoMes(hoje)}
+      ${meses ? Prisma.sql`AND "data" >= ${inicioDoMes(hoje, -meses)}` : Prisma.empty}
       ${insumoId ? Prisma.sql`AND "insumoId" = ${insumoId}` : Prisma.empty}
     GROUP BY 1, 2`;
   return seriesPorId(linhas, hoje, meses);

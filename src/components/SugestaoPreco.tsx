@@ -1,7 +1,7 @@
 import { moeda, percentual } from "@/lib/formatacao";
 import type { Sugestao } from "@/lib/regras/vendas";
 
-const ROTULO: Record<Sugestao["tipo"], string> = {
+export const ROTULO:Record<Sugestao["tipo"], string> = {
   AUMENTAR: "Subir preço",
   PROMOCAO: "Promoção",
   REAJUSTE: "Reajustar",

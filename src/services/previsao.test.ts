@@ -39,6 +39,19 @@ describe("seriesDeConsumo", () => {
       ["nov/2026", 9],
     ]);
   });
+
+  it("sem janela: histórico inteiro a partir do primeiro mês com consumo", async () => {
+    const i = await prisma.insumo.create({ data: { nome: "Tinta", categoria: "Tinta", unidade: "ml", estoqueMinimo: 0, prazoEntregaDias: 5 } });
+    const mov = (quantidade: number, data: string) =>
+      prisma.movimentacao.create({ data: { insumoId: i.id, tipo: "SAIDA_PRODUCAO", quantidade, custoUnitario: 1, custoTotal: quantidade, data: new Date(data) } });
+    await mov(4, "2025-08-10T12:00:00Z");
+    await mov(6, "2026-11-10T12:00:00Z");
+
+    const serie = (await seriesDeConsumo(HOJE, i.id)).get(i.id)!;
+    expect(serie).toHaveLength(16); // ago/2025 … nov/2026
+    expect(serie[0]).toMatchObject({ rotulo: "ago/2025", valor: 4 });
+    expect(serie.at(-1)).toMatchObject({ rotulo: "nov/2026", valor: 6 });
+  });
 });
 
 describe("seriesDeDemanda", () => {

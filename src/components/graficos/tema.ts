@@ -9,6 +9,21 @@ export const COR = {
   texto: "#52514e",
 };
 
+// Mesmas cores do semáforo e das margens (Semaforo.tsx, GraficoMargens.tsx), em hex para o SVG.
+export const COR_ESTADO = {
+  ZERADO: "#1e293b",
+  VERMELHO: "#d03b3b",
+  AMARELO: "#fab219",
+  VERDE: "#0ca30c",
+  VENCIDO: "#7f1d1d",
+  VALIDADE: "#8b5cf6",
+};
+
+export const COR_MARGEM = { PREJUIZO: "#d03b3b", ABAIXO: "#d03b3b", NA_META: "#2a78d6", ACIMA: "#0ca30c" };
+
+// Categorias de venda: ordem fixa da paleta categórica (azul, laranja, verde-azulado, rosa, oliva, cinza).
+export const CATEGORICA = ["#2a78d6", "#eb6834", "#1baf9a", "#d6559a", "#8c8f2a", "#898781"];
+
 export const eixoProps = {
   stroke: COR.eixo,
   tick: { fill: COR.textoMudo, fontSize: 12 },

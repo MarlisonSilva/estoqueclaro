@@ -1,0 +1,277 @@
+{
+ "vendasPorMes": {
+  "2024-11": {
+   "porc": 4
+  },
+  "2024-12": {
+   "porc": 4
+  },
+  "2025-01": {
+   "porc": 14,
+   "alu": 1,
+   "pol": 1,
+   "qc": 1
+  },
+  "2025-02": {
+   "porc": 4,
+   "cor": 4,
+   "porc_caixa": 2,
+   "pol_caixa": 1,
+   "alu": 1
+  },
+  "2025-03": {
+   "cor_caixa": 2,
+   "porc_caixa": 7,
+   "cor": 1,
+   "porc": 4
+  },
+  "2025-04": {
+   "porc_caixa": 1,
+   "garrafa": 1,
+   "cor_caixa": 1
+  },
+  "2025-05": {
+   "qc": 3,
+   "porc": 5,
+   "cor_caixa": 2,
+   "porc_saco": 1,
+   "porc_caixa": 1
+  },
+  "2025-06": {
+   "cor_caixa": 2,
+   "cor": 1,
+   "porc_saco": 1,
+   "porc_caixa": 2,
+   "porc": 3
+  },
+  "2025-07": {
+   "porc_caixa": 1,
+   "cor_caixa": 1
+  },
+  "2025-08": {
+   "porc": 2,
+   "cor": 2,
+   "garrafa": 1
+  },
+  "2025-09": {
+   "porc_caixa": 2,
+   "porc": 2
+  },
+  "2025-10": {
+   "porc_caixa": 6,
+   "porc": 1
+  },
+  "2025-11": {
+   "porc_caixa": 1,
+   "porc": 2,
+   "qc": 1
+  },
+  "2025-12": {
+   "porc": 3,
+   "porc_caixa": 1,
+   "qc": 1
+  },
+  "2026-01": {
+   "garrafa": 1,
+   "qc": 1,
+   "porc": 1
+  },
+  "2026-03": {
+   "porc": 4
+  },
+  "2026-04": {
+   "porc_caixa": 1,
+   "porc": 3
+  },
+  "2026-05": {
+   "porc_caixa": 6,
+   "porc": 1
+  },
+  "2026-06": {
+   "qc": 3,
+   "porc_saco": 2
+  }
+ },
+ "compras": [
+  {
+   "data": "2024-10-03",
+   "insumo": "canecaPorc",
+   "quantidade": 12,
+   "valor": 125.41
+  },
+  {
+   "data": "2024-10-03",
+   "insumo": "papelSub",
+   "quantidade": 100,
+   "valor": 44.86
+  },
+  {
+   "data": "2024-10-03",
+   "insumo": "tintaSub",
+   "quantidade": 400,
+   "valor": 122.37
+  },
+  {
+   "data": "2024-11-08",
+   "insumo": "canecaPol",
+   "quantidade": 10,
+   "valor": 72.2
+  },
+  {
+   "data": "2024-11-08",
+   "insumo": "canecaAlu",
+   "quantidade": 10,
+   "valor": 126.31
+  },
+  {
+   "data": "2024-11-08",
+   "insumo": "canecaPorc",
+   "quantidade": 12,
+   "valor": 143.27
+  },
+  {
+   "data": "2024-11-12",
+   "insumo": "canecaPorc",
+   "quantidade": 24,
+   "valor": 209.36
+  },
+  {
+   "data": "2024-11-12",
+   "insumo": "caixa",
+   "quantidade": 24,
+   "valor": 17.28
+  },
+  {
+   "data": "2024-12-11",
+   "insumo": "canecaPorc",
+   "quantidade": 24,
+   "valor": 290.19
+  },
+  {
+   "data": "2024-12-11",
+   "insumo": "qc",
+   "quantidade": 10,
+   "valor": 41.78
+  },
+  {
+   "data": "2024-12-11",
+   "insumo": "tintaSub",
+   "quantidade": 500,
+   "valor": 151.15
+  },
+  {
+   "data": "2025-01-02",
+   "insumo": "garrafa",
+   "quantidade": 10,
+   "valor": 233.16
+  },
+  {
+   "data": "2025-01-02",
+   "insumo": "papelSub",
+   "quantidade": 100,
+   "valor": 45.64
+  },
+  {
+   "data": "2025-02-04",
+   "insumo": "canecaCor",
+   "quantidade": 12,
+   "valor": 205.92
+  },
+  {
+   "data": "2025-02-04",
+   "insumo": "canecaCor",
+   "quantidade": 4,
+   "valor": 74.9
+  },
+  {
+   "data": "2025-02-04",
+   "insumo": "canecaCor",
+   "quantidade": 12,
+   "valor": 204.67
+  },
+  {
+   "data": "2025-03-08",
+   "insumo": "canecaCor",
+   "quantidade": 24,
+   "valor": 394.46
+  },
+  {
+   "data": "2025-03-08",
+   "insumo": "saquinho",
+   "quantidade": 50,
+   "valor": 29.99
+  },
+  {
+   "data": "2025-03-08",
+   "insumo": "canecaPorc",
+   "quantidade": 6,
+   "valor": 95.38
+  },
+  {
+   "data": "2025-03-08",
+   "insumo": "caixa",
+   "quantidade": 6,
+   "valor": 4.32
+  },
+  {
+   "data": "2025-03-11",
+   "insumo": "canecaPorc",
+   "quantidade": 6,
+   "valor": 58.97
+  },
+  {
+   "data": "2025-03-24",
+   "insumo": "canecaPorc",
+   "quantidade": 24,
+   "valor": 281.61
+  },
+  {
+   "data": "2025-06-09",
+   "insumo": "caixa",
+   "quantidade": 100,
+   "valor": 71.98
+  },
+  {
+   "data": "2025-06-09",
+   "insumo": "canecaCor",
+   "quantidade": 12,
+   "valor": 157.0
+  },
+  {
+   "data": "2025-06-23",
+   "insumo": "canecaPorc",
+   "quantidade": 6,
+   "valor": 61.33
+  },
+  {
+   "data": "2025-06-23",
+   "insumo": "canecaPorc",
+   "quantidade": 6,
+   "valor": 61.33
+  },
+  {
+   "data": "2025-10-27",
+   "insumo": "canecaCor",
+   "quantidade": 10,
+   "valor": 134.53
+  },
+  {
+   "data": "2026-01-13",
+   "insumo": "wireo",
+   "quantidade": 25,
+   "valor": 137.44
+  },
+  {
+   "data": "2026-02-20",
+   "insumo": "canecaCor",
+   "quantidade": 10,
+   "valor": 157.0
+  },
+  {
+   "data": "2026-02-20",
+   "insumo": "qc",
+   "quantidade": 10,
+   "valor": 52.21
+  }
+ ]
+}

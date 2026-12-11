@@ -47,3 +47,6 @@ prisma/test.db*
 
 # artefatos de testes de navegador
 .playwright-mcp/
+
+# Planilha da loja: tem dados financeiros pessoais
+docs/controle_financeiro.xlsx
