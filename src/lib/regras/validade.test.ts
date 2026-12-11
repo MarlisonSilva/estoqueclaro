@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lotesEmEstoque, lotesEmRisco } from "./validade";
+import { lotesEmEstoque, lotesEmRisco, ordemDeConsumo } from "./validade";
 
 const d = (dia: number) => new Date(2026, 11, dia, 12);
 const HOJE = d(1);
@@ -37,13 +37,33 @@ describe("lotesEmRisco", () => {
 
   it("o segundo lote só começa depois do primeiro", () => {
     const lotes = [
-      { data: d(1), validade: null, quantidade: 10 },
-      { data: d(2), validade: d(22), quantidade: 10 },
+      { data: d(1), validade: d(30), quantidade: 10 },
+      { data: d(2), validade: d(40), quantidade: 10 },
     ];
-    // segundo lote acaba dia 21: 22 ≤ 28 → alerta
-    expect(lotesEmRisco(lotes, 1, HOJE)).toHaveLength(1);
-    // com o dobro do consumo acaba dia 11: 22 > 18 → ok
-    expect(lotesEmRisco(lotes, 2, HOJE)).toEqual([]);
+    // 1/dia: segundo lote acaba dia 21, 40 > 28 → ok. 0,5/dia: o primeiro acaba dia 21 (30 > 28, ok), o segundo dia 41 (40 ≤ 48, alerta)
+    expect(lotesEmRisco(lotes, 1, HOJE)).toEqual([]);
+    expect(lotesEmRisco(lotes, 0.5, HOJE).map((r) => r.validade)).toEqual([d(40)]);
+  });
+
+  it("FEFO: o lote que vence antes sai primeiro, mesmo comprado depois", () => {
+    const lotes = [
+      { data: d(1), validade: d(60), quantidade: 10 }, // comprado antes, vence depois
+      { data: d(2), validade: d(12), quantidade: 10 },
+    ];
+    // FEFO: o lote do dia 12 acaba dia 11 → 12 ≤ 18 alerta; o de validade 60 acaba dia 21 → ok.
+    // Em FIFO o lote do dia 12 só acabaria dia 21, já vencido.
+    const r = lotesEmRisco(lotes, 1, HOJE);
+    expect(r).toHaveLength(1);
+    expect(r[0].acabaEm).toEqual(d(11));
+  });
+
+  it("ordemDeConsumo: sem validade vai por último", () => {
+    const o = ordemDeConsumo([
+      { data: d(1), validade: null, quantidade: 1 },
+      { data: d(3), validade: d(20), quantidade: 1 },
+      { data: d(2), validade: d(20), quantidade: 1 },
+    ]);
+    expect(o.map((l) => l.data)).toEqual([d(2), d(3), d(1)]);
   });
 
   it("sem consumo, lote com validade está em risco; vencido é marcado", () => {

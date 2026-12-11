@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Semaforo } from "@/components/Semaforo";
-import { moeda, numero } from "@/lib/formatacao";
+import { data, moeda, numero } from "@/lib/formatacao";
 import { analisarEstoque } from "@/services/alertas";
 import { listarCategorias, listarInsumos } from "@/services/insumos";
 
@@ -15,7 +15,7 @@ export default async function InsumosPage({ searchParams }: Props) {
     listarCategorias(),
     analisarEstoque(),
   ]);
-  const situacao = new Map(alertas.map((a) => [a.id, a.semaforo]));
+  const alertaDe = new Map(alertas.map((a) => [a.id, a]));
   const valorTotal = insumos.reduce((s, i) => s + i.quantidadeEstoque * i.custoUnitario, 0);
 
   return (
@@ -60,11 +60,12 @@ export default async function InsumosPage({ searchParams }: Props) {
               <th className="num">Saldo</th>
               <th className="num">Custo unit.</th>
               <th className="num">Valor em estoque</th>
+              <th title="Estimativa pela previsão de consumo; só para quem precisa de compra">Acaba em</th>
             </tr>
           </thead>
           <tbody>
             {insumos.map((i) => {
-              const cor = situacao.get(i.id);
+              const a = alertaDe.get(i.id);
               return (
                 <tr key={i.id} className={i.ativo ? "" : "opacity-50"}>
                   <td>
@@ -73,18 +74,19 @@ export default async function InsumosPage({ searchParams }: Props) {
                     </Link>
                     {!i.ativo && <span className="ml-2 text-xs text-slate-500">(inativo)</span>}
                   </td>
-                  <td>{cor && <Semaforo cor={cor} />}</td>
+                  <td>{a && <Semaforo cor={a.semaforo} />}</td>
                   <td className="num">
                     {numero(i.quantidadeEstoque)} {i.unidade}
                   </td>
                   <td className="num">{moeda(i.custoUnitario)}</td>
                   <td className="num">{moeda(i.quantidadeEstoque * i.custoUnitario)}</td>
+                  <td className="whitespace-nowrap text-slate-600">{a && a.semaforo !== "VERDE" && a.semaforo !== "ZERADO" && a.acabaEm ? `~${data(a.acabaEm)}` : ""}</td>
                 </tr>
               );
             })}
             {insumos.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-500">
+                <td colSpan={6} className="py-8 text-center text-slate-500">
                   Nenhum insumo encontrado.
                 </td>
               </tr>
@@ -95,6 +97,7 @@ export default async function InsumosPage({ searchParams }: Props) {
               <tr className="font-semibold">
                 <td colSpan={4} className="px-3 py-2">Total ({insumos.length} insumos)</td>
                 <td className="num px-3 py-2">{moeda(valorTotal)}</td>
+                <td />
               </tr>
             </tfoot>
           )}

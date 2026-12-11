@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { FormProduto } from "@/components/FormProduto";
+import { ESTILO_MARGEM } from "@/components/graficos/GraficoMargens";
 import { moeda, percentual } from "@/lib/formatacao";
+import { situacaoMargem } from "@/lib/regras/custo";
 import { listarProdutosComAnalise } from "@/services/produtos";
 import { criarProdutoAction } from "./actions";
 
@@ -28,11 +30,13 @@ export default async function ProdutosPage({ searchParams }: { searchParams: Pro
               <th className="num">Preço</th>
               <th className="num">Preço p/ meta</th>
               <th className="num">Margem / meta</th>
+              <th>Situação</th>
             </tr>
           </thead>
           <tbody>
             {produtos.map((p) => {
               const a = p.analise;
+              const e = ESTILO_MARGEM[situacaoMargem(a.margemReal, a.margemAlvo)];
               return (
                 <tr key={p.id} className={p.ativo ? "" : "opacity-50"}>
                   <td>
@@ -44,16 +48,17 @@ export default async function ProdutosPage({ searchParams }: { searchParams: Pro
                   <td className="num">{moeda(a.custoTotal)}</td>
                   <td className="num">{moeda(a.precoPraticado)}</td>
                   <td className="num text-slate-500">{moeda(a.precoSugerido)}</td>
-                  <td className={`num font-semibold ${a.abaixoDaMeta ? "text-red-600" : "text-emerald-700"}`}>
-                    {a.margemReal === null ? "—" : percentual(a.margemReal)}
-                    <span className="font-normal text-slate-400"> / {percentual(a.margemAlvo)}</span>
+                  <td className="num">
+                    <span className={a.abaixoDaMeta ? "font-semibold text-red-700" : "font-semibold"}>{a.margemReal === null ? "—" : percentual(a.margemReal)}</span>
+                    <span className="text-slate-400"> / {percentual(a.margemAlvo)}</span>
                   </td>
+                  <td className={`text-sm ${e.texto}`}>{e.rotulo}</td>
                 </tr>
               );
             })}
             {produtos.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-500">
+                <td colSpan={6} className="py-8 text-center text-slate-500">
                   Nenhum produto cadastrado.
                 </td>
               </tr>

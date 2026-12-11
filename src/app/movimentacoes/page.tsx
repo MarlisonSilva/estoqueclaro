@@ -1,14 +1,15 @@
+import Link from "next/link";
 import { FormMovimentacao } from "@/components/FormMovimentacao";
 import { TabelaMovimentacoes } from "@/components/TabelaMovimentacoes";
 import { numero, ROTULO_TIPO_MOVIMENTACAO } from "@/lib/formatacao";
 import { dataNaLoja } from "@/lib/fuso";
 import { TIPOS_MOVIMENTACAO } from "@/lib/regras/estoque";
 import { listarInsumos } from "@/services/insumos";
-import { listarMovimentacoes } from "@/services/movimentacoes";
+import { listarMovimentacoes, POR_PAGINA } from "@/services/movimentacoes";
 
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams: Promise<{ insumo?: string; tipo?: string; de?: string; ate?: string; nova?: string }> };
+type Props = { searchParams: Promise<{ insumo?: string; tipo?: string; de?: string; ate?: string; nova?: string; pagina?: string }> };
 
 function dataFiltro(v: string | undefined, ...hora: [number, number, number]) {
   const d = v ? dataNaLoja(v, ...hora) : undefined;
@@ -20,6 +21,7 @@ const idValido = (v?: string) => (v && Number.isInteger(Number(v)) ? Number(v) :
 export default async function MovimentacoesPage({ searchParams }: Props) {
   const f = await searchParams;
   const insumoId = idValido(f.insumo);
+  const pagina = Math.max(1, idValido(f.pagina) ?? 1);
   const [insumos, { itens, total }] = await Promise.all([
     listarInsumos(),
     listarMovimentacoes({
@@ -27,8 +29,15 @@ export default async function MovimentacoesPage({ searchParams }: Props) {
       tipo: f.tipo || undefined,
       de: dataFiltro(f.de, 0, 0, 0),
       ate: dataFiltro(f.ate, 23, 59, 59),
+      pagina,
     }),
   ]);
+
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const linkPagina = (p: number) => {
+    const q = new URLSearchParams(Object.entries({ ...f, nova: undefined, pagina: String(p) }).filter((e): e is [string, string] => !!e[1]));
+    return `/movimentacoes?${q}`;
+  };
 
   return (
     <div className="space-y-6">
@@ -43,6 +52,7 @@ export default async function MovimentacoesPage({ searchParams }: Props) {
         </div>
       </details>
 
+      {/* Mudar o filtro volta para a página 1: o form não envia `pagina`. */}
       <form className="cartao grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end">
         <div>
           <label htmlFor="f-insumo" className="rotulo">Insumo</label>
@@ -74,12 +84,14 @@ export default async function MovimentacoesPage({ searchParams }: Props) {
       </form>
 
       <div className="cartao p-0">
-        <p className="px-4 pt-3 text-sm text-slate-500">
-          {total > itens.length
-            ? `Mostrando as ${numero(itens.length)} mais recentes de ${numero(total)}. Use os filtros para refinar.`
-            : `${numero(total)} movimentações.`}
-        </p>
         <TabelaMovimentacoes itens={itens} />
+        <nav className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-500" aria-label="Paginação">
+          <span>{numero(total)} movimentações · página {pagina} de {paginas}</span>
+          <span className="flex gap-2">
+            {pagina > 1 && <Link href={linkPagina(pagina - 1)} className="btn-secundario px-3 py-1.5 text-xs">Anterior</Link>}
+            {pagina < paginas && <Link href={linkPagina(pagina + 1)} className="btn-secundario px-3 py-1.5 text-xs">Próxima</Link>}
+          </span>
+        </nav>
       </div>
     </div>
   );

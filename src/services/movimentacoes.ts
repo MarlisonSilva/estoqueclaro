@@ -110,7 +110,11 @@ export type FiltroMovimentacoes = {
   de?: Date;
   ate?: Date;
   limite?: number;
+  /** A partir de 1. */
+  pagina?: number;
 };
+
+export const POR_PAGINA = 50;
 
 export async function listarMovimentacoes(f: FiltroMovimentacoes = {}) {
   const where: Prisma.MovimentacaoWhereInput = {
@@ -123,7 +127,8 @@ export async function listarMovimentacoes(f: FiltroMovimentacoes = {}) {
       where,
       include: { insumo: { select: { nome: true, unidade: true } } },
       orderBy: [{ data: "desc" }, { id: "desc" }],
-      take: f.limite ?? 200,
+      take: f.limite ?? POR_PAGINA,
+      skip: ((f.pagina ?? 1) - 1) * (f.limite ?? POR_PAGINA),
     }),
     prisma.movimentacao.count({ where }),
   ]);

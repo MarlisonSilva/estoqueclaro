@@ -2,8 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormItemFicha } from "@/components/FormItemFicha";
 import { FormProduto } from "@/components/FormProduto";
+import { ESTILO_MARGEM } from "@/components/graficos/GraficoMargens";
+import { GraficoPrevisao } from "@/components/graficos/GraficoPrevisao";
 import { moeda, numero, percentual } from "@/lib/formatacao";
 import { listarInsumos } from "@/services/insumos";
+import { situacaoMargem } from "@/lib/regras/custo";
+import { previsaoDoProduto } from "@/services/previsao";
 import { obterProdutoComAnalise } from "@/services/produtos";
 import {
   atualizarProdutoAction,
@@ -18,21 +22,17 @@ export const dynamic = "force-dynamic";
 export default async function ProdutoPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const [produto, insumos] = await Promise.all([obterProdutoComAnalise(id), listarInsumos()]);
+  const [produto, insumos, demanda] = await Promise.all([obterProdutoComAnalise(id), listarInsumos(), previsaoDoProduto(id)]);
   if (!produto) notFound();
   const a = produto.analise;
   const itemPorInsumo = new Map(produto.itens.map((i) => [i.insumoId, i]));
 
+  const situacao = ESTILO_MARGEM[situacaoMargem(a.margemReal, a.margemAlvo)];
   const cards = [
-    { rotulo: "Custo real", valor: moeda(a.custoTotal), detalhe: `insumos ${moeda(a.custoInsumos)} + operacional ${moeda(a.custoOperacional)}` },
-    { rotulo: "Preço sugerido", valor: moeda(a.precoSugerido), detalhe: `margem-alvo ${percentual(a.margemAlvo)}` },
-    { rotulo: "Preço praticado", valor: moeda(a.precoPraticado), detalhe: a.precoInformado ? `lucro ${moeda(a.lucroUnitario)} por unidade` : "usando o sugerido" },
-    {
-      rotulo: "Margem real",
-      valor: a.margemReal === null ? "—" : percentual(a.margemReal),
-      detalhe: a.abaixoDaMeta ? "abaixo da meta" : "dentro da meta",
-      cor: a.abaixoDaMeta ? "text-red-600" : "text-emerald-700",
-    },
+    { rotulo: "Custo por unidade", valor: moeda(a.custoTotal), detalhe: `insumos ${moeda(a.custoInsumos)} + operacional ${moeda(a.custoOperacional)}` },
+    { rotulo: "Preço praticado", valor: moeda(a.precoPraticado), detalhe: a.precoInformado ? `lucro ${moeda(a.lucroUnitario)} por unidade` : "sem preço informado: usando o sugerido" },
+    { rotulo: "Margem real", valor: a.margemReal === null ? "—" : percentual(a.margemReal), detalhe: situacao.rotulo, cor: situacao.texto },
+    { rotulo: "Preço para a meta", valor: moeda(a.precoSugerido), detalhe: `custo ÷ (1 − ${percentual(a.margemAlvo)})` },
   ];
 
   return (
@@ -58,9 +58,9 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="cartao grid grid-cols-2 gap-y-4 p-0 lg:grid-cols-4 lg:divide-x lg:divide-slate-100">
         {cards.map((c) => (
-          <div key={c.rotulo} className="cartao">
+          <div key={c.rotulo} className="px-5 py-4">
             <p className="text-sm text-slate-500">{c.rotulo}</p>
             <p className={`text-xl font-semibold ${c.cor ?? ""}`}>{c.valor}</p>
             <p className="text-xs text-slate-500">{c.detalhe}</p>
@@ -68,16 +68,9 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
         ))}
       </div>
 
-      {a.precoInformado && a.abaixoDaMeta && (
-        <p className="erro">
-          O preço praticado ({moeda(a.precoPraticado)}) está abaixo do sugerido ({moeda(a.precoSugerido)}): a margem real é{" "}
-          {a.margemReal === null ? "indefinida" : percentual(a.margemReal)}, contra a meta de {percentual(a.margemAlvo)}.
-        </p>
-      )}
-
       <section className="cartao space-y-4 p-0 pt-4">
         <div className="px-4">
-          <h2 className="secao">Ficha técnica · por unidade</h2>
+          <h2 className="secao">Composição e custos · por unidade</h2>
           {a.custoPerda > 0 && (
             <p className="text-sm text-slate-500">
               {moeda(a.custoPerda)} de cada unidade são perdas de produção ({percentual(a.custoPerda / a.custoTotal)} do custo).
@@ -91,6 +84,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
                 <th>Insumo</th>
                 <th className="num">Qtd.</th>
                 <th className="num">Perda</th>
+                <th className="num">Custo unit.</th>
                 <th className="num">Custo</th>
                 <th className="num">% do custo</th>
                 <th />
@@ -106,6 +100,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
                   </td>
                   <td className="num">{numero(i.quantidade)} {i.unidade}</td>
                   <td className="num">{percentual(i.perdaPercentual)}</td>
+                  <td className="num text-slate-500">{moeda(i.custoUnitario)}/{i.unidade}</td>
                   <td className="num">{moeda(i.custo)}</td>
                   <td className="num">{a.custoTotal > 0 ? percentual(i.custo / a.custoTotal) : "—"}</td>
                   <td className="text-right">
@@ -118,7 +113,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
                 </tr>
               ))}
               <tr>
-                <td colSpan={3}>Custo operacional (tempo/energia)</td>
+                <td colSpan={4}>Custo operacional (tempo/energia)</td>
                 <td className="num">{moeda(a.custoOperacional)}</td>
                 <td className="num">{a.custoTotal > 0 ? percentual(a.custoOperacional / a.custoTotal) : "—"}</td>
                 <td />
@@ -126,7 +121,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
             </tbody>
             <tfoot>
               <tr className="font-semibold">
-                <td colSpan={3} className="px-3 py-2">Custo real por unidade</td>
+                <td colSpan={4} className="px-3 py-2">Custo real por unidade</td>
                 <td className="num px-3 py-2">{moeda(a.custoTotal)}</td>
                 <td colSpan={2} />
               </tr>
@@ -141,6 +136,20 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
             itensAtuais={produto.itens.map((i) => ({ insumoId: i.insumoId, quantidade: i.quantidade, perdaPercentual: i.perdaPercentual }))}
           />
         </div>
+      </section>
+
+      <section className="cartao space-y-3">
+        <h2 className="secao">Demanda mensal (unidades pedidas)</h2>
+        {demanda.melhor ? (
+          <>
+            <GraficoPrevisao dados={demanda.grafico} unidade="un" nomes={{ real: "Pedidos", previsao: "Previsão" }} />
+            <p className="text-sm text-slate-500">
+              Próximo mês: ~{numero(Math.round(demanda.previsoes[0].valor))} un (±{numero(Math.round(demanda.melhor.erros.rqem))}) · {demanda.melhor.nome.toLowerCase()}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-slate-500">Histórico insuficiente para prever (são precisos 5 meses completos de pedidos).</p>
+        )}
       </section>
 
       <details className="cartao">

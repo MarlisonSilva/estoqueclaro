@@ -3,13 +3,12 @@ import {
   agruparPorMes,
   ajustado,
   analisarPrevisao,
-  dataQueAcaba,
   erros,
   holt,
   mediaMovel,
+  mediaMovelPonderada,
   melhorK,
   preverProximos,
-  quantidadeCompra,
   suavizacaoExponencial,
 } from "./previsao";
 
@@ -137,31 +136,14 @@ describe("holt", () => {
   });
 });
 
-describe("quantidadeCompra", () => {
-  const rqem3 = Math.sqrt(2525 / 9);
-
-  it("compra = ⌈previsão + z × RQEM + mínimo − saldo⌉", () => {
-    // 46,667 + 1,645 × 16,750 + 20 − 30 = 64,22 → 65
-    expect(quantidadeCompra(140 / 3, rqem3, 30, 20)).toBe(65);
+describe("mediaMovelPonderada", () => {
+  it("pesos 1..k, o mês mais recente pesa mais", () => {
+    expect(mediaMovelPonderada(Y, 2)).toBe(50); // (30·1 + 60·2) / 3
+    expect(mediaMovelPonderada(Y, 3)).toBeCloseTo((50 + 60 + 180) / 6, 10);
   });
 
-  it("saldo maior que a necessidade: compra = 0", () => {
-    expect(quantidadeCompra(140 / 3, rqem3, 500, 20)).toBe(0);
-  });
-
-  it("z = 0 desliga a margem", () => {
-    expect(quantidadeCompra(45, 17.7, 20, 10, 0)).toBe(35);
-  });
-});
-
-describe("dataQueAcaba", () => {
-  it("consome mês a mês a previsão", () => {
-    // 30/mês = 1/dia; 45 un → 45 dias
-    expect(dataQueAcaba(45, [30], HOJE)).toEqual(new Date(HOJE.getTime() + 45 * 86400000));
-  });
-
-  it("sem consumo previsto não acaba", () => {
-    expect(dataQueAcaba(10, [0, 0], HOJE)).toBeNull();
+  it("série menor que k: null", () => {
+    expect(mediaMovelPonderada([1], 2)).toBeNull();
   });
 });
 
@@ -169,7 +151,7 @@ describe("analisarPrevisao", () => {
   const serie = (y: number[]) => y.map((valor, i) => ({ mes: `m${i}`, rotulo: `m${i}`, valor }));
 
   it("série com tendência: Holt vence e prevê 3 meses", () => {
-    const a = analisarPrevisao(serie([10, 20, 30, 40, 50, 60, 70, 80]), 100, 0, HOJE);
+    const a = analisarPrevisao(serie([10, 20, 30, 40, 50, 60, 70, 80]), HOJE);
     expect(a.melhor!.nome).toMatch(/^Holt/);
     expect(a.melhor!.erros.eqm).toBeCloseTo(0, 10);
     expect(a.previsoes.map((p) => p.rotulo)).toEqual(["nov/2026", "dez/2026", "jan/2027"]);
@@ -179,17 +161,15 @@ describe("analisarPrevisao", () => {
   });
 
   it("compara média móvel, suavização e Holt, do menor ao maior erro", () => {
-    const a = analisarPrevisao(serie(Y), 30, 20, HOJE);
-    expect(a.modelos.map((m) => m.nome.split(" (")[0])).toEqual(expect.arrayContaining(["Média móvel", "Suavização exponencial", "Holt"]));
+    const a = analisarPrevisao(serie(Y), HOJE);
+    expect(a.modelos.map((m) => m.nome.split(" (")[0])).toEqual(expect.arrayContaining(["Média móvel", "Média ponderada", "Suavização exponencial", "Holt"]));
     const eqms = a.modelos.map((m) => m.erros.eqm);
     expect(eqms).toEqual([...eqms].sort((x, y) => x - y));
   });
 
-  it("histórico curto: sem modelo, sem previsão, sem compra", () => {
-    const a = analisarPrevisao(serie(Y.slice(0, 4)), 30, 20, HOJE);
+  it("histórico curto: sem modelo, sem previsão", () => {
+    const a = analisarPrevisao(serie(Y.slice(0, 4)), HOJE);
     expect(a.melhor).toBeNull();
     expect(a.previsoes).toEqual([]);
-    expect(a.compra).toBeNull();
-    expect(a.acabaEm).toBeNull();
   });
 });
