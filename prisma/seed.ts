@@ -82,6 +82,7 @@ const INSUMOS: InsumoSeed[] = [
 type ProdutoSeed = {
   chave: string;
   nome: string;
+  categoria: string;
   custoOperacional: number;
   margemAlvo: number;
   precoVenda: number;
@@ -94,6 +95,7 @@ const PRODUTOS: ProdutoSeed[] = [
   {
     chave: "caneca",
     nome: "Caneca sublimada personalizada",
+    categoria: "Canecas",
     custoOperacional: 2.5,
     margemAlvo: 0.5,
     precoVenda: 35,
@@ -109,6 +111,7 @@ const PRODUTOS: ProdutoSeed[] = [
   {
     chave: "cadernoA5",
     nome: "Caderno A5 personalizado",
+    categoria: "Cadernos",
     custoOperacional: 6,
     margemAlvo: 0.45,
     precoVenda: 45,
@@ -126,6 +129,7 @@ const PRODUTOS: ProdutoSeed[] = [
   {
     chave: "cadernoUni",
     nome: "Caderno universitário personalizado",
+    categoria: "Cadernos",
     custoOperacional: 9,
     margemAlvo: 0.45,
     precoVenda: 69,
@@ -143,6 +147,7 @@ const PRODUTOS: ProdutoSeed[] = [
   {
     chave: "agenda",
     nome: "Agenda personalizada",
+    categoria: "Agendas",
     custoOperacional: 8,
     margemAlvo: 0.45,
     // Preço praticado abaixo do sugerido: o sistema deve mostrar a margem real menor.
@@ -375,6 +380,7 @@ async function main() {
     const criado = await prisma.produto.create({
       data: {
         nome: p.nome,
+        categoria: p.categoria,
         custoOperacional: p.custoOperacional,
         margemAlvo: p.margemAlvo,
         precoVenda: p.precoVenda,

@@ -97,11 +97,11 @@ perda da ficha técnica), portanto o histórico é consistente.
 
 | Tela | O que faz |
 |---|---|
-| **Painel** (`/`) | Valor em estoque, pedidos em produção, insumos que exigem compra e preços a revisar; insumos separados em esgotados, críticos e comprar, com data estimada e compra sugerida; lotes que vencem antes de ser usados; margem real × meta por produto com a sugestão de preço |
+| **Painel** (`/`) | Valor em estoque, pedidos em produção e insumos que exigem atenção; rosca da saúde do estoque que filtra a lista de riscos (dias até acabar × prazo de entrega × validade); margem real × meta por produto com sugestão; vendas por categoria |
 | **Pedidos** (`/pedidos`) | Pendentes por padrão (concluídos e cancelados pelo filtro); registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
 | **Insumos** (`/insumos`) | Lista com situação, saldo, custo, valor e data estimada de fim (só para quem precisa de compra); no detalhe: quando acaba, até quando comprar, lotes e validades, consumo mensal com previsão, lançamento de movimentação e histórico |
 | **Produtos** (`/produtos`) | Custo, preço, preço para a meta, margem e situação; no detalhe, composição e custos por unidade e previsão de demanda mensal |
-| **Financeiro** (`/financeiro`) | Receitas × despesas dos últimos 12 meses; produtos mais vendidos com variação de vendas e sugestão (subir, promoção, reajuste, sem vendas, manter) |
+| **Financeiro** (`/financeiro`) | Receitas × despesas dos últimos 12 meses; ranking de vendas (receita ou unidades); receita × margem; recomendações de preço (subir, promoção, reajuste, sem vendas) |
 
 O histórico completo de movimentações (`/movimentacoes`, filtros e paginação) fica acessível pela tela de Insumos.
 
@@ -248,9 +248,11 @@ Dias, meses e horários seguem o fuso `America/Sao_Paulo` (`src/lib/fuso.ts`), q
   cada) seria instável. A sazonalidade entra nas vendas pela comparação com o mesmo período do ano anterior.
 
 ### Painel
-- Indicadores: valor em estoque, pedidos em produção, insumos que exigem compra (com o custo total sugerido) e preços a revisar.
-- Estoque em três grupos: esgotados, críticos e comprar. Gráfico de bala: barra = dias até acabar, traço = prazo de entrega.
-- Lotes que vencem antes de ser usados: insumo, quantidade, validade e quando o lote acaba.
+- Indicadores: valor em estoque, pedidos em produção e insumos que exigem atenção.
+- Saúde do estoque: rosca com os insumos por situação; clicar filtra a lista ao lado.
+- Lista de riscos numa escala de dias: barra = dias até acabar, traço = prazo de entrega, losango = validade do lote que vence antes de ser usado. Cores: vencido, esgotado, acaba antes da entrega, vence antes de usar, hora de comprar, normal.
+- Vendas por categoria (categoria cadastrada no produto): rosca da receita de 12 meses; clicar mostra os produtos da categoria.
+- Produtos acabados não entram na rosca: o sistema não guarda estoque de produto pronto.
 - Margem por produto: barra = margem real, traço = meta; situação (sem lucro, abaixo, na meta, acima = meta + 10 pontos) e sugestão.
 
 ### Financeiro
@@ -283,6 +285,7 @@ Dias, meses e horários seguem o fuso `America/Sao_Paulo` (`src/lib/fuso.ts`), q
 - [x] Fase 9 — redesenho da interface: hierarquia de cor (tinta, marca, status), menu agrupado com ícones, dashboard com destaque da decisão do dia, gráfico de previsão com seleção de linhas
 - [x] Fase 10 — enxugamento: 5 telas (Painel, Pedidos, Insumos, Produtos, Financeiro), validade por lote, estado "Esgotado", previsão por média móvel × suavização exponencial × Holt, sugestão de preço
 - [x] Fase 11 — central de decisões: um só cálculo de consumo (previsão × média recente), FEFO, média ponderada, previsão de demanda por produto, situação de margem, sugestões "sem vendas" e "evitar desconto", paginação do histórico, `DOCUMENTACAO_TECNICA.md`
+- [x] Fase 12 — painel visual: rosca da saúde do estoque ligada à lista de riscos em dias, vendas por categoria (`Produto.categoria`), ranking e receita × margem no financeiro
 
 ## Fora do escopo desta versão
 

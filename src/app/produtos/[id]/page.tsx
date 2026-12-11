@@ -157,7 +157,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
         <div className="mt-4">
         <FormProduto
           action={atualizarProdutoAction.bind(null, id)}
-          valores={{ nome: produto.nome, custoOperacional: produto.custoOperacional, margemAlvo: produto.margemAlvo, precoVenda: produto.precoVenda }}
+          valores={{ nome: produto.nome, categoria: produto.categoria, custoOperacional: produto.custoOperacional, margemAlvo: produto.margemAlvo, precoVenda: produto.precoVenda }}
           precoSugerido={a.precoSugerido}
         />
         </div>

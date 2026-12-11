@@ -7,6 +7,7 @@ const percentual = (max: number, msg: string) =>
 
 export const produtoSchema = z.object({
   nome: z.string().trim().min(2, "Nome muito curto").max(100),
+  categoria: z.string().trim().min(2, "Informe a categoria").max(50),
   custoOperacional: numeroBR().pipe(z.number().min(0, "Não pode ser negativo")),
   margemAlvo: percentual(95, "Use no máximo 95%"),
   // Vazio = usar o preço sugerido.

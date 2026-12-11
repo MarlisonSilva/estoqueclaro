@@ -31,7 +31,7 @@ Sistema de Apoio à Decisão (SAD) para o estoque de uma loja de produtos person
 | Next.js (App Router) | 15.5.28 | Framework React com renderização no servidor. Cada pasta de `src/app` é uma tela; `actions.ts` são *server actions*. Todas as telas são `force-dynamic` (dados sempre atuais). |
 | React / React DOM | 19.1.0 | Interface. Telas são *Server Components* (consultam os services direto); formulários e gráficos Recharts são *Client Components*. |
 | Tailwind CSS (+ @tailwindcss/postcss) | 4.3.3 | Estilo por classes; peças reutilizadas (`.cartao`, `.tabela`, `.btn-primario`, `.secao`) em `src/app/globals.css`. |
-| Recharts | 2.15.4 | Gráficos SVG: receitas × despesas, série mensal com previsão (insumo e produto). |
+| Recharts | 2.15.4 | Gráficos SVG: roscas (saúde do estoque, vendas por categoria), receitas × despesas, receita × margem, série mensal com previsão. Já instalada: nenhuma biblioteca nova. Barras de dias e de margem são HTML, porque cada linha leva texto e link. |
 | next/font | — | Fontes servidas pelo próprio app. |
 
 Os gráficos "dias até acabar × prazo" e "margem × meta" são HTML/CSS (gráfico de bala): cada linha leva
@@ -100,7 +100,9 @@ src/services/    alertas, previsao, financeiro, insumos, movimentacoes, pedidos,
 
 | Componente | Uso |
 |---|---|
-| `GraficoDiasRestantes` | Painel: um insumo por linha; barra = dias até acabar, traço = prazo; texto muda por situação; compra sugerida e "Registrar compra". |
+| `PainelEstoque` | Painel: rosca dos insumos por situação (Normal, Compra recomendada, Crítico, Esgotado) + lista de riscos em barras na escala de dias (barra = dias até acabar, traço = prazo de entrega, losango = validade do lote em risco). Clicar numa fatia, na legenda ou em "Lote vence antes de usar" filtra a lista; clicar numa linha abre o insumo. As linhas vêm de `regras/painel.ts`. |
+| `VendasCategorias` | Painel: rosca da receita de 12 meses por categoria de produto, legenda com unidades e %; clicar numa categoria mostra os produtos dela em barras. |
+| `RankingVendas`, `ReceitaMargem` | Financeiro: ranking em barras (alterna receita/unidades, com variação anual) e dispersão receita × margem colorida pela situação da margem; clicar abre o produto. |
 | `GraficoMargens` | Painel: um produto por linha; barra = margem real, traço = meta; situação e sugestão. Exporta `ESTILO_MARGEM`, usado em Produtos. |
 | `GraficoPrevisao` | Detalhe de insumo e de produto: série real, ajuste do método e previsão tracejada. |
 | `GraficoGanhosGastos` | Financeiro: receitas × despesas por mês. |
@@ -111,14 +113,14 @@ src/services/    alertas, previsao, financeiro, insumos, movimentacoes, pedidos,
 
 ## 4. Banco de dados
 
-Migrações: `20261122000000_inicial`, `20261122120000_habilitar_rls`, `20261210000000_validade_lote`.
-A fase 11 não alterou o banco.
+Migrações: `20261122000000_inicial`, `20261122120000_habilitar_rls`, `20261210000000_validade_lote`, `20261210000000_categoria_produto`.
+A fase 12 só adicionou `Produto.categoria` (texto, default "Sem categoria"): nenhum dado é reescrito.
 
 | Tabela | Campos principais | Observações |
 |---|---|---|
 | `Insumo` | nome (único), categoria, unidade, quantidadeEstoque, estoqueMinimo, custoUnitario, prazoEntregaDias, ativo | Saldo e custo médio só mudam com uma movimentação, na mesma transação. |
 | `Movimentacao` | insumoId, tipo, quantidade, custoUnitario, custoTotal, motivo, data, validade, pedidoId | Tipos: ENTRADA, SAIDA_PRODUCAO, PERDA, AJUSTE, ESTORNO. Quantidade positiva, exceto AJUSTE (delta com sinal). `validade` só em ENTRADA. Índices (insumoId, data) e (pedidoId). |
-| `Produto` | nome (único), custoOperacional, margemAlvo, precoVenda (nulo = sugerido), ativo | |
+| `Produto` | nome (único), categoria, custoOperacional, margemAlvo, precoVenda (nulo = sugerido), ativo | |
 | `FichaItem` | produtoId, insumoId, quantidade por unidade, perdaPercentual | Único por (produto, insumo). Cascata ao excluir produto. |
 | `Pedido` | cliente, produtoId, quantidade, precoUnitario, status, criadoEm, concluidoEm | Status: AGUARDANDO_ARTE, EM_PRODUCAO, CONCLUIDO, CANCELADO. Índice em status. |
 
@@ -233,14 +235,14 @@ Série mensal dos últimos 12 meses completos (o mês corrente fica de fora), ag
 
 | Tela | Conteúdo |
 |---|---|
-| Painel `/` | 4 indicadores (valor em estoque, em produção, insumos que exigem compra, preços a revisar); estoque em esgotados, críticos e comprar; validade; margem × meta com sugestão. |
+| Painel `/` | Faixa com 3 indicadores (valor em estoque, em produção, insumos que exigem atenção); saúde do estoque (rosca) ligada à lista de riscos em dias (esgotamento e validade); margem × meta com sugestão; vendas por categoria. |
 | Pedidos `/pedidos` | Pendentes por padrão; filtros por status, produto e cliente; novo pedido recolhido; ações de status; faltas de insumo. |
 | Insumos `/insumos` | Busca, categoria, inativos; situação, saldo, custo, valor, data estimada (só para quem precisa de compra). |
 | Insumo `/insumos/[id]` | Saldo, acaba em, comprar até, custo médio; lotes e validades; consumo mensal e previsão; lançamento; últimas movimentações com atalhos por tipo; dados do insumo. |
 | Movimentações `/movimentacoes` | Filtros por insumo, tipo e período; 50 por página. |
 | Produtos `/produtos` | Custo, preço, preço para a meta, margem/meta, situação. |
 | Produto `/produtos/[id]` | Custo, preço, margem, preço para a meta; composição e custos por unidade; demanda mensal com previsão. |
-| Financeiro `/financeiro` | Receitas × despesas (12 meses) com totais; produtos mais vendidos com variação, margem e sugestão. |
+| Financeiro `/financeiro` | Receitas × despesas (12 meses) com totais; ranking de vendas (receita ou unidades); receita × margem; lista só das recomendações de preço que pedem ação. |
 
 ## 7. Comandos
 

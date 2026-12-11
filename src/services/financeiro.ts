@@ -38,6 +38,7 @@ export async function desempenhoProdutos(hoje = new Date(), pedidos?: PedidoVend
       return {
         id: prod.id,
         nome: prod.nome,
+        categoria: prod.categoria,
         unidades: ultimos12.reduce((s, p) => s + p.quantidade, 0),
         receita: arredondarDinheiro(ultimos12.reduce((s, p) => s + p.quantidade * p.precoUnitario, 0)),
         variacao,
