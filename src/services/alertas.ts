@@ -2,8 +2,10 @@
 import { prisma } from "@/lib/db";
 import { analisarInsumo, JANELA_CONSUMO_DIAS, ordenarPorUrgencia } from "@/lib/regras/alertas";
 import type { TipoMovimentacao } from "@/lib/regras/estoque";
+import { analisarPrevisao } from "@/lib/regras/previsao";
 import { lotesEmEstoque, type Lote } from "@/lib/regras/validade";
-import { listarProdutosComAnalise } from "./produtos";
+import { desempenhoProdutos } from "./financeiro";
+import { serieVazia, seriesDeConsumo } from "./previsao";
 
 const TIPOS_CONSUMO = ["SAIDA_PRODUCAO", "PERDA", "ESTORNO"];
 
@@ -29,45 +31,39 @@ async function entradasPorInsumo(insumoId?: number) {
   return porInsumo;
 }
 
-/** Insumos ativos (ou só `insumoId`) com semáforo e risco de validade, ordenados por urgência. */
+/**
+ * Insumos ativos (ou só `insumoId`) com previsão, semáforo e risco de validade, ordenados por urgência.
+ * O consumo vem do melhor método de previsão; sem histórico para prever, da média dos últimos 30 dias.
+ */
 export async function analisarEstoque(hoje = new Date(), insumoId?: number) {
-  const [insumos, porInsumo, entradas] = await Promise.all([
+  const [insumos, porInsumo, entradas, series] = await Promise.all([
     prisma.insumo.findMany({ where: insumoId ? { id: insumoId } : { ativo: true } }),
     movimentosDaJanela(hoje),
     entradasPorInsumo(insumoId),
+    seriesDeConsumo(hoje, insumoId),
   ]);
   return ordenarPorUrgencia(
-    insumos.map((i) =>
-      analisarInsumo(
+    insumos.map((i) => {
+      const previsao = analisarPrevisao(series.get(i.id) ?? serieVazia(hoje), hoje);
+      const alerta = analisarInsumo(
         i,
         (porInsumo.get(i.id) ?? []).map((m) => ({ ...m, tipo: m.tipo as TipoMovimentacao })),
         hoje,
         lotesEmEstoque(entradas.get(i.id) ?? [], i.quantidadeEstoque),
-      ),
-    ),
+        previsao.melhor && { mensal: previsao.previsoes[0].valor, metodo: previsao.melhor.nome },
+      );
+      return { ...alerta, previsao };
+    }),
   );
 }
 
 export async function dadosDashboard(hoje = new Date()) {
   const [alertas, produtos, statusPedidos] = await Promise.all([
     analisarEstoque(hoje),
-    listarProdutosComAnalise(),
+    desempenhoProdutos(hoje),
     prisma.pedido.groupBy({ by: ["status"], _count: true }),
   ]);
-
   const contagem = (s: string) => statusPedidos.find((x) => x.status === s)?._count ?? 0;
-
-  const margens = produtos
-    .map((p) => ({
-      id: p.id,
-      nome: p.nome,
-      margemReal: p.analise.margemReal ?? 0,
-      margemAlvo: p.analise.margemAlvo,
-      precoPraticado: p.analise.precoPraticado,
-      precoSugerido: p.analise.precoSugerido,
-      abaixoDaMeta: p.analise.abaixoDaMeta,
-    }))
-    .sort((a, b) => b.margemReal - a.margemReal);
 
   return {
     alertas,
@@ -77,6 +73,6 @@ export async function dadosDashboard(hoje = new Date()) {
       emProducao: contagem("EM_PRODUCAO"),
       aguardandoArte: contagem("AGUARDANDO_ARTE"),
     },
-    margens,
+    produtos: [...produtos].sort((a, b) => (b.margemReal ?? -1) - (a.margemReal ?? -1)),
   };
 }

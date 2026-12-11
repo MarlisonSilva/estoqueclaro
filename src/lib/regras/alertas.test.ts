@@ -108,4 +108,34 @@ describe("analisarInsumo e ordenarPorUrgencia", () => {
     const ordem = ordenarPorUrgencia([ins(1, 500), ins(2, 30), ins(3, 10), ins(4, 25)]).map((a) => a.id);
     expect(ordem).toEqual([3, 4, 2, 1]);
   });
+
+  it("previsão maior que a média recente: usa a previsão", () => {
+    // previsão de 90/mês = 3/dia; saldo 30 → 10 dias; entrega 10 d → crítico, não amarelo
+    const a = analisarInsumo({ ...base, id: 1, nome: "x", quantidadeEstoque: 30 }, consumo2, hoje, [], { mensal: 90, metodo: "Holt" });
+    expect(a.consumoDiario).toBe(3);
+    expect(a.baseConsumo).toBe("Holt");
+    expect(a.acabaEm).toEqual(new Date(hoje.getTime() + 10 * 86400000));
+    expect(a.comprarAte).toEqual(hoje);
+  });
+
+  it("pico recente acima da previsão: usa a média dos últimos 30 dias", () => {
+    // média recente 2/dia (60 em 30 d) > previsão de 30/mês (1/dia)
+    const a = analisarInsumo({ ...base, id: 1, nome: "x", quantidadeEstoque: 30 }, consumo2, hoje, [], { mensal: 30, metodo: "Holt" });
+    expect(a.consumoDiario).toBe(2);
+    expect(a.baseConsumo).toMatch(/últimos 30 dias/);
+  });
+
+  it("crítico: quantos dias fica sem material se comprar hoje", () => {
+    // 2/dia, saldo 25 → 12,5 dias; entrega 20 → 7,5 dias sem
+    const a = analisarInsumo({ ...base, prazoEntregaDias: 20, id: 1, nome: "x", quantidadeEstoque: 25 }, consumo2, hoje);
+    expect(a.semaforo).toBe("VERMELHO");
+    expect(a.diasSemEstoque).toBeCloseTo(7.5, 10);
+  });
+
+  it("sem consumo: sem data de fim e sem dias sem material", () => {
+    const a = analisarInsumo({ ...base, id: 1, nome: "x", quantidadeEstoque: 30 }, [], hoje);
+    expect(a.acabaEm).toBeNull();
+    expect(a.comprarAte).toBeNull();
+    expect(a.diasSemEstoque).toBe(0);
+  });
 });

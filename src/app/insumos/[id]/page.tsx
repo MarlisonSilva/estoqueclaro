@@ -5,28 +5,31 @@ import { FormMovimentacao } from "@/components/FormMovimentacao";
 import { GraficoPrevisao } from "@/components/graficos/GraficoPrevisao";
 import { Semaforo } from "@/components/Semaforo";
 import { TabelaMovimentacoes } from "@/components/TabelaMovimentacoes";
-import { data, moeda, numero, percentual } from "@/lib/formatacao";
+import { data, moeda, numero, percentual, ROTULO_TIPO_MOVIMENTACAO } from "@/lib/formatacao";
+import { TIPOS_MOVIMENTACAO } from "@/lib/regras/estoque";
 import { analisarEstoque } from "@/services/alertas";
 import { listarCategorias, obterInsumo } from "@/services/insumos";
-import { previsaoDoInsumo } from "@/services/previsao";
 import { atualizarInsumoAction, excluirInsumoAction, reativarInsumoAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-const DIA = 86400000;
-
 export default async function InsumoPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const [insumo, categorias, [alerta], previsao] = await Promise.all([obterInsumo(id), listarCategorias(), analisarEstoque(new Date(), id), previsaoDoInsumo(id)]);
-  if (!insumo || !alerta || !previsao) notFound();
+  const hoje = new Date();
+  const [insumo, categorias, [alerta]] = await Promise.all([obterInsumo(id), listarCategorias(), analisarEstoque(hoje, id)]);
+  if (!insumo || !alerta) notFound();
+  const previsao = alerta.previsao;
 
   // Só os campos que os formulários (client components) precisam.
   const opcao = { id: insumo.id, nome: insumo.nome, unidade: insumo.unidade, quantidadeEstoque: insumo.quantidadeEstoque, custoUnitario: insumo.custoUnitario };
   const dados = { nome: insumo.nome, categoria: insumo.categoria, unidade: insumo.unidade, estoqueMinimo: insumo.estoqueMinimo, prazoEntregaDias: insumo.prazoEntregaDias };
   const usado = insumo._count.movimentacoes > 0 || insumo.fichaItens.length > 0;
   const u = insumo.unidade;
-  const comprarAte = previsao.acabaEm && new Date(previsao.acabaEm.getTime() - insumo.prazoEntregaDias * DIA);
+  const comprarAte = alerta.comprarAte;
+  const atrasado = comprarAte !== null && comprarAte.getTime() < hoje.getTime();
+  const emRisco = new Set(alerta.riscosValidade.map((r) => r.validade.getTime()));
+  const lotesComValidade = alerta.lotes.filter((l) => l.validade);
 
   return (
     <div className="space-y-6">
@@ -51,42 +54,65 @@ export default async function InsumoPage({ params }: { params: Promise<{ id: str
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="cartao">
+      <div className="cartao grid grid-cols-2 gap-y-4 p-0 lg:grid-cols-4 lg:divide-x lg:divide-slate-100">
+        <div className="px-5 py-4">
           <p className="text-sm text-slate-500">Saldo</p>
           <p className="text-xl font-semibold">{numero(insumo.quantidadeEstoque)} {u}</p>
           <p className="text-xs text-slate-500">mínimo {numero(insumo.estoqueMinimo)} · {moeda(insumo.quantidadeEstoque * insumo.custoUnitario)}</p>
         </div>
-        <div className="cartao">
-          <p className="text-sm text-slate-500">Acaba em</p>
-          <p className="text-xl font-semibold">{previsao.acabaEm ? `~${data(previsao.acabaEm)}` : "—"}</p>
-          <p className="text-xs text-slate-500">pela previsão · entrega leva {insumo.prazoEntregaDias} d</p>
+        <div className="px-5 py-4">
+          <p className="text-sm text-slate-500">Acaba em (estimado)</p>
+          <p className="text-xl font-semibold">{alerta.semaforo === "ZERADO" ? "Esgotado" : alerta.acabaEm ? `~${data(alerta.acabaEm)}` : "—"}</p>
+          <p className="text-xs text-slate-500">
+            {alerta.consumoDiario > 0 ? `${numero(Math.round(alerta.consumoDiario * 300) / 10)} ${u}/mês` : "sem consumo"} · entrega {insumo.prazoEntregaDias} d
+          </p>
         </div>
-        <div className="cartao">
+        <div className="px-5 py-4">
           <p className="text-sm text-slate-500">Comprar até</p>
-          <p className={`text-xl font-semibold ${comprarAte && comprarAte.getTime() < Date.now() ? "text-red-700" : ""}`}>
-            {comprarAte ? (comprarAte.getTime() < Date.now() ? "Hoje" : data(comprarAte)) : "—"}
+          <p className={`text-xl font-semibold ${atrasado || alerta.semaforo === "ZERADO" ? "text-red-700" : ""}`}>
+            {alerta.semaforo === "ZERADO" || atrasado ? "Hoje" : comprarAte ? data(comprarAte) : "—"}
           </p>
           <p className="text-xs text-slate-500">
-            {previsao.compra ? `${numero(previsao.compra)} ${u} · ${moeda(previsao.compra * insumo.custoUnitario)}` : "sem compra no próximo mês"}
+            {alerta.quantidadeSugerida > 0 ? `${numero(alerta.quantidadeSugerida)} ${u} · ${moeda(alerta.custoSugerido)}` : "sem compra agora"}
+            {alerta.diasSemEstoque > 0 && alerta.semaforo !== "ZERADO" && ` · ~${Math.ceil(alerta.diasSemEstoque)} d sem material`}
           </p>
         </div>
-        <div className="cartao">
+        <div className="px-5 py-4">
           <p className="text-sm text-slate-500">Custo médio</p>
           <p className="text-xl font-semibold">{moeda(insumo.custoUnitario)}</p>
           <p className="text-xs text-slate-500">por {u}</p>
         </div>
       </div>
 
-      {alerta.riscosValidade.length > 0 && (
-        <ul className="erro space-y-1">
-          {alerta.riscosValidade.map((r) => (
-            <li key={r.validade.getTime()}>
-              {numero(Math.round(r.quantidade * 10) / 10)} {u} {r.vencido ? "vencido em" : "vence"} {data(r.validade)}
-              {!r.vencido && (r.acabaEm ? `, mas só acaba ~${data(r.acabaEm)}` : ", sem consumo")}
-            </li>
-          ))}
-        </ul>
+      {lotesComValidade.length > 0 && (
+        <section className="cartao space-y-2 p-0 pt-4">
+          <h2 className="secao px-4">Lotes em estoque</h2>
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Compra</th>
+                <th className="num">Quantidade</th>
+                <th>Validade</th>
+              </tr>
+            </thead>
+            <tbody>
+              {alerta.lotes.map((l, i) => {
+                const risco = l.validade && emRisco.has(l.validade.getTime());
+                return (
+                  <tr key={i} className={risco ? "text-red-700" : ""}>
+                    <td>{data(l.data)}</td>
+                    <td className="num">{numero(Math.round(l.quantidade * 10) / 10)} {u}</td>
+                    <td className={risco ? "font-semibold" : ""}>
+                      {l.validade ? data(l.validade) : "—"}
+                      {risco && (l.validade!.getTime() < hoje.getTime() ? " · vencido" : " · vence antes de ser usado")}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="px-4 pb-3 text-xs text-slate-500">Lotes estimados: o saldo é atribuído às compras mais recentes e consumido por validade (FEFO).</p>
+        </section>
       )}
 
       <section className="cartao space-y-3">
@@ -95,7 +121,9 @@ export default async function InsumoPage({ params }: { params: Promise<{ id: str
           <>
             <GraficoPrevisao dados={previsao.grafico} unidade={u} />
             <details className="text-sm">
-              <summary className="cursor-pointer text-slate-500">Método: {previsao.melhor.nome}</summary>
+              <summary className="cursor-pointer text-slate-500">
+                Previsão por {previsao.melhor.nome.toLowerCase()} · erro médio de ±{numero(Math.round(previsao.melhor.erros.rqem))} {u}/mês
+              </summary>
               <table className="tabela mt-2">
                 <thead>
                   <tr>
@@ -117,7 +145,7 @@ export default async function InsumoPage({ params }: { params: Promise<{ id: str
             </details>
           </>
         ) : (
-          <p className="text-sm text-slate-500">Histórico curto: a previsão precisa de 5 meses completos.</p>
+          <p className="text-sm text-slate-500">Histórico insuficiente para prever (são precisos 5 meses completos). Usando a média dos últimos 30 dias.</p>
         )}
       </section>
 
@@ -135,6 +163,13 @@ export default async function InsumoPage({ params }: { params: Promise<{ id: str
             Ver todas ({insumo._count.movimentacoes})
           </Link>
         </div>
+        <p className="flex flex-wrap gap-x-4 px-4 text-sm">
+          {TIPOS_MOVIMENTACAO.map((t) => (
+            <Link key={t} href={`/movimentacoes?insumo=${id}&tipo=${t}`} className="text-slate-500 hover:text-tinta hover:underline">
+              {ROTULO_TIPO_MOVIMENTACAO[t]}
+            </Link>
+          ))}
+        </p>
         <TabelaMovimentacoes itens={insumo.movimentacoes.slice(0, 10)} unidade={u} />
       </section>
 

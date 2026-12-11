@@ -1,24 +1,10 @@
 import Link from "next/link";
 import { GraficoGanhosGastos } from "@/components/graficos/GraficoFinanceiro";
+import { SugestaoPreco } from "@/components/SugestaoPreco";
 import { moeda, numero, percentual } from "@/lib/formatacao";
-import type { Sugestao } from "@/lib/regras/vendas";
 import { resumoFinanceiro } from "@/services/financeiro";
 
 export const dynamic = "force-dynamic";
-
-const ESTILO: Record<Sugestao["tipo"], { rotulo: string; classe: string }> = {
-  AUMENTAR: { rotulo: "Subir preço", classe: "bg-red-50 text-red-800 ring-red-200" },
-  PROMOCAO: { rotulo: "Promoção", classe: "bg-sky-50 text-sky-800 ring-sky-200" },
-  REAJUSTE: { rotulo: "Reajustar", classe: "bg-amber-50 text-amber-900 ring-amber-200" },
-  MANTER: { rotulo: "Manter", classe: "bg-slate-50 text-slate-600 ring-slate-200" },
-};
-
-function acao(s: Sugestao) {
-  if (s.tipo === "AUMENTAR") return `para ${moeda(s.preco)}`;
-  if (s.tipo === "PROMOCAO") return `até ${percentual(s.desconto)} off (${moeda(s.preco)})`;
-  if (s.tipo === "REAJUSTE") return `teste ${moeda(s.preco)} (+5%)`;
-  return "";
-}
 
 export default async function FinanceiroPage() {
   const { resumo, totais, vendas } = await resumoFinanceiro();
@@ -63,7 +49,6 @@ export default async function FinanceiroPage() {
           </thead>
           <tbody>
             {vendas.map((v) => {
-              const e = ESTILO[v.sugestao.tipo];
               return (
                 <tr key={v.id}>
                   <td>
@@ -71,17 +56,15 @@ export default async function FinanceiroPage() {
                   </td>
                   <td className="num">{numero(v.unidades)}</td>
                   <td className="num">{moeda(v.receita)}</td>
-                  <td className={`num ${v.variacao !== null && v.variacao < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                  <td className={`num ${v.variacao === null ? "text-slate-400" : v.variacao < 0 ? "text-red-700" : "text-emerald-700"}`}>
                     {v.variacao === null ? "—" : `${v.variacao > 0 ? "+" : ""}${percentual(v.variacao)}`}
                   </td>
-                  <td className={`num ${v.sugestao.tipo === "AUMENTAR" ? "font-semibold text-red-700" : ""}`}>
+                  <td className={`num ${v.situacao === "PREJUIZO" || v.situacao === "ABAIXO" ? "font-semibold text-red-700" : ""}`}>
                     {v.margemReal === null ? "—" : percentual(v.margemReal)}
                     <span className="text-xs text-slate-400"> / {percentual(v.margemAlvo)}</span>
                   </td>
-                  <td className="min-w-56">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${e.classe}`}>{e.rotulo}</span>{" "}
-                    <span className="text-sm">{acao(v.sugestao)}</span>
-                    <p className="text-xs text-slate-500">{v.sugestao.motivo}</p>
+                  <td className="min-w-56 text-sm">
+                    <SugestaoPreco s={v.sugestao} motivo />
                   </td>
                 </tr>
               );

@@ -1,6 +1,7 @@
 // Previsão de consumo mensal. Funções puras, sem banco.
-// Três métodos competem: média móvel (k = 2, 3, 4), suavização exponencial simples e Holt (nível + tendência).
-// Vence o de menor EQM nos mesmos meses avaliados.
+// Quatro métodos competem: média móvel simples e ponderada (k = 2, 3, 4), suavização exponencial simples
+// e Holt (nível + tendência). Vence o de menor EQM nos mesmos meses avaliados.
+// Sazonalidade ficou de fora: com 2 anos de dados, 12 fatores sazonais teriam 2 observações cada (instável).
 // Consumo = SAIDA_PRODUCAO + PERDA − ESTORNO (mesma definição de alertas.ts).
 import { inicioDoMes, partesNaLoja } from "../fuso";
 import type { TipoMovimentacao } from "./estoque";
@@ -10,11 +11,8 @@ export const KS = [2, 3, 4] as const;
 export const INICIO_AVALIACAO = 4;
 export const MESES_HISTORICO = 12;
 export const HORIZONTE_PADRAO = 3;
-/** z = 1,645: nível de serviço de ~95% (unilateral). */
-export const Z_PADRAO = 1.645;
 const ALFAS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 const BETAS = [0.1, 0.2, 0.3, 0.4, 0.5];
-const DIA = 86400000;
 
 type MovConsumo = { tipo: TipoMovimentacao; quantidade: number; data: Date };
 
@@ -78,6 +76,13 @@ export function preverProximos(serie: number[], k: number, n = HORIZONTE_PADRAO)
     copia.push(f);
   }
   return saida;
+}
+
+/** Média móvel ponderada: pesos 1..k, o mês mais recente pesa k. Null se a série tem menos de k meses. */
+export function mediaMovelPonderada(serie: number[], k: number): number | null {
+  if (k < 1 || serie.length < k) return null;
+  const ult = serie.slice(-k);
+  return ult.reduce((s, y, i) => s + y * (i + 1), 0) / ((k * (k + 1)) / 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +187,12 @@ export function compararModelos(serie: number[], horizonte = HORIZONTE_PADRAO): 
     const aj = ajustado(serie, k);
     candidatos.push({ nome: `Média móvel (${k} meses)`, ajustado: aj, erros: errosDoAjuste(serie, aj), previsoes: preverProximos(serie, k, horizonte) });
   }
+  for (const k of KS) {
+    const aj = serie.map((_, t) => (t < k ? null : mediaMovelPonderada(serie.slice(0, t), k)));
+    const f = mediaMovelPonderada(serie, k);
+    // Previsão plana: repetir a recursão ponderada só reforça o último valor.
+    candidatos.push({ nome: `Média ponderada (${k} meses)`, ajustado: aj, erros: errosDoAjuste(serie, aj), previsoes: f === null ? [] : Array(horizonte).fill(f) });
+  }
 
   const ses = menorEqm(
     ALFAS.map((a) => {
@@ -204,32 +215,6 @@ export function compararModelos(serie: number[], horizonte = HORIZONTE_PADRAO): 
   return candidatos.filter((c): c is Modelo => c.erros !== null && c.previsoes.length > 0);
 }
 
-// ---------------------------------------------------------------------------
-// Decisão
-// ---------------------------------------------------------------------------
-
-/** compra = max(0, ⌈previsão + z × RQEM + estoque mínimo − saldo⌉) para o próximo mês. */
-export function quantidadeCompra(previsao: number, rqem: number, saldo: number, estoqueMinimo: number, z = Z_PADRAO): number {
-  // toFixed evita que ruído de ponto flutuante (ex.: 65,0000000001) suba a compra uma unidade.
-  return Math.max(0, Math.ceil(Number((previsao + z * rqem + estoqueMinimo - saldo).toFixed(6))));
-}
-
-/**
- * Dia em que o saldo acaba consumindo a previsão de cada mês (30 dias por mês; depois do horizonte repete o último).
- * Null se não acaba em `mesesMax` meses.
- */
-export function dataQueAcaba(saldo: number, previsoes: number[], hoje: Date, mesesMax = 12): Date | null {
-  if (previsoes.length === 0) return null;
-  let resta = saldo;
-  for (let i = 0; i < mesesMax; i++) {
-    const porDia = previsoes[Math.min(i, previsoes.length - 1)] / 30;
-    if (porDia <= 0) continue;
-    if (resta <= porDia * 30) return new Date(hoje.getTime() + (i * 30 + resta / porDia) * DIA);
-    resta -= porDia * 30;
-  }
-  return null;
-}
-
 export type LinhaGrafico = { rotulo: string; real?: number; ajustado?: number; previsao?: number };
 
 export type AnalisePrevisao = {
@@ -238,20 +223,11 @@ export type AnalisePrevisao = {
   modelos: Modelo[];
   melhor: Modelo | null;
   previsoes: { rotulo: string; valor: number }[];
-  compra: number | null;
-  acabaEm: Date | null;
   grafico: LinhaGrafico[];
 };
 
-/** Tudo que a tela precisa para um insumo, a partir do histórico mensal já agrupado. */
-export function analisarPrevisao(
-  serie: PontoSerie[],
-  saldo: number,
-  estoqueMinimo: number,
-  hoje: Date,
-  z = Z_PADRAO,
-  horizonte = HORIZONTE_PADRAO,
-): AnalisePrevisao {
+/** Melhor método e previsão dos próximos meses, a partir do histórico mensal já agrupado (insumo ou produto). */
+export function analisarPrevisao(serie: PontoSerie[], hoje: Date, horizonte = HORIZONTE_PADRAO): AnalisePrevisao {
   const y = serie.map((p) => p.valor);
   // sort é estável: no empate fica o método listado antes (o mais simples).
   const modelos = compararModelos(y, horizonte).sort((a, b) => a.erros.eqm - b.erros.eqm);
@@ -272,8 +248,6 @@ export function analisarPrevisao(
     modelos,
     melhor,
     previsoes,
-    compra: melhor ? quantidadeCompra(melhor.previsoes[0], melhor.erros.rqem, saldo, estoqueMinimo, z) : null,
-    acabaEm: melhor ? dataQueAcaba(saldo, melhor.previsoes, hoje) : null,
     grafico,
   };
 }

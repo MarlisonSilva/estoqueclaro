@@ -103,3 +103,15 @@ export function analisarProduto(
     abaixoDaMeta: margem === null || margem < margemAlvo - 0.005,
   };
 }
+
+/** Folga acima da meta que já conta como "acima" (10 pontos percentuais). */
+export const FOLGA_MARGEM = 0.1;
+export type SituacaoMargem = "PREJUIZO" | "ABAIXO" | "NA_META" | "ACIMA";
+
+/** Classifica a margem real contra a meta, com a mesma tolerância de 0,5 ponto de `abaixoDaMeta`. */
+export function situacaoMargem(margemReal: number | null, margemAlvo: number): SituacaoMargem {
+  if (margemReal === null || margemReal <= 0) return "PREJUIZO";
+  if (margemReal < margemAlvo - 0.005) return "ABAIXO";
+  if (margemReal >= margemAlvo + FOLGA_MARGEM) return "ACIMA";
+  return "NA_META";
+}

@@ -1,7 +1,7 @@
 // Regras puras do coração do SAD: consumo médio, dias restantes, ponto de pedido,
-// semáforo e sugestão de compra.
+// semáforo e sugestão de compra. Única fonte de "quando acaba" e "quanto comprar" do sistema.
 import type { TipoMovimentacao } from "./estoque";
-import { lotesEmRisco, type Lote, type RiscoValidade } from "./validade";
+import { lotesEmRisco, ordemDeConsumo, type Lote, type RiscoValidade } from "./validade";
 
 export const JANELA_CONSUMO_DIAS = 30;
 /** Quantos dias de consumo a compra sugerida cobre além do prazo de entrega. */
@@ -74,9 +74,20 @@ export type InsumoParaAlerta = {
   custoUnitario: number;
 };
 
+/** Consumo previsto para o próximo mês pelo melhor método de previsao.ts. */
+export type PrevisaoConsumo = { mensal: number; metodo: string };
+
 export type AlertaInsumo = InsumoParaAlerta & {
   consumoDiario: number;
+  /** De onde veio o consumo: nome do método de previsão ou a média dos últimos 30 dias. */
+  baseConsumo: string;
   diasRestantes: number;
+  /** Data estimada em que o saldo zera (null = sem consumo). */
+  acabaEm: Date | null;
+  /** Último dia para comprar e receber antes de acabar (null = sem consumo). */
+  comprarAte: Date | null;
+  /** Dias sem material se comprar hoje: prazo − dias restantes (0 se chega a tempo). */
+  diasSemEstoque: number;
   pontoPedido: number;
   semaforo: Semaforo;
   quantidadeSugerida: number;
@@ -84,14 +95,32 @@ export type AlertaInsumo = InsumoParaAlerta & {
   /** Dias de estoque que sobram depois que a compra chegaria (negativo = vai faltar). */
   folgaDias: number;
   motivo: string;
+  /** Lotes no estoque, na ordem de consumo (FEFO). */
+  lotes: Lote[];
   /** Lotes que vencem antes de serem usados (com a margem de 7 dias). */
   riscosValidade: RiscoValidade[];
 };
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("pt-BR");
 
-export function analisarInsumo(insumo: InsumoParaAlerta, movs: MovConsumo[], hoje: Date, lotes: Lote[] = []): AlertaInsumo {
-  const consumo = consumoMedioDiario(movs, hoje);
+const DIA = 86400000;
+
+/**
+ * Consumo diário = o maior entre a previsão do próximo mês ÷ 30 e a média dos últimos 30 dias.
+ * A previsão usa só meses fechados e não enxerga um pico em curso (ex.: dezembro); a média recente sim.
+ * Na dúvida, o maior: errar para cima custa estoque, errar para baixo para a produção.
+ * Painel, lista e página do insumo usam este mesmo número.
+ */
+export function analisarInsumo(
+  insumo: InsumoParaAlerta,
+  movs: MovConsumo[],
+  hoje: Date,
+  lotes: Lote[] = [],
+  previsao: PrevisaoConsumo | null = null,
+): AlertaInsumo {
+  const recente = consumoMedioDiario(movs, hoje);
+  const usarPrevisao = previsao !== null && previsao.mensal / 30 >= recente;
+  const consumo = usarPrevisao ? previsao.mensal / 30 : recente;
   const dias = diasRestantes(insumo.quantidadeEstoque, consumo);
   const pp = pontoPedido(consumo, insumo.prazoEntregaDias, insumo.estoqueMinimo);
   const cor = semaforo(insumo.quantidadeEstoque, insumo.estoqueMinimo, consumo, insumo.prazoEntregaDias);
@@ -100,19 +129,25 @@ export function analisarInsumo(insumo: InsumoParaAlerta, movs: MovConsumo[], hoj
   let motivo = "Estoque ok";
   if (cor === "ZERADO") motivo = "Sem estoque";
   else if (insumo.quantidadeEstoque < insumo.estoqueMinimo) motivo = `Abaixo do mínimo (${fmt(insumo.estoqueMinimo)} ${insumo.unidade})`;
-  else if (cor === "VERMELHO") motivo = `Acaba em ${fmt(dias)} dias; a entrega leva ${insumo.prazoEntregaDias}`;
+  else if (cor === "VERMELHO") motivo = `Acaba em ~${fmt(dias)} dias; a entrega leva ${insumo.prazoEntregaDias}`;
   else if (cor === "AMARELO") motivo = `Atingiu o ponto de pedido (${fmt(pp)} ${insumo.unidade})`;
 
+  const acabaEm = Number.isFinite(dias) ? new Date(hoje.getTime() + dias * DIA) : null;
   return {
     ...insumo,
     consumoDiario: consumo,
+    baseConsumo: usarPrevisao ? previsao.metodo : `Média dos últimos ${JANELA_CONSUMO_DIAS} dias`,
     diasRestantes: dias,
+    acabaEm,
+    comprarAte: acabaEm && new Date(acabaEm.getTime() - insumo.prazoEntregaDias * DIA),
+    diasSemEstoque: Math.max(0, insumo.prazoEntregaDias - (Number.isFinite(dias) ? dias : Infinity)),
     pontoPedido: pp,
     semaforo: cor,
     quantidadeSugerida: sugerida,
     custoSugerido: Math.round(sugerida * insumo.custoUnitario * 100) / 100,
     folgaDias: dias - insumo.prazoEntregaDias,
     motivo,
+    lotes: ordemDeConsumo(lotes),
     riscosValidade: lotesEmRisco(lotes, consumo, hoje),
   };
 }

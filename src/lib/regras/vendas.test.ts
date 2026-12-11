@@ -17,7 +17,7 @@ describe("variacaoAnual", () => {
 
 describe("sugestaoPreco", () => {
   // custo 20, meta 50% → preço da meta 40
-  const base = { custo: 20, margemAlvo: 0.5 };
+  const base = { custo: 20, margemAlvo: 0.5, vendasRecentes: 30 };
 
   it("abaixo da meta: sobe para o preço da meta", () => {
     expect(sugestaoPreco({ ...base, preco: 30, variacao: 0 })).toEqual({ tipo: "AUMENTAR", preco: 40, motivo: "Margem abaixo da meta" });
@@ -33,8 +33,24 @@ describe("sugestaoPreco", () => {
     expect(sugestaoPreco({ ...base, preco: 80, variacao: -0.2 })).toMatchObject({ tipo: "PROMOCAO", desconto: 0.15, preco: 68 });
   });
 
-  it("vendas caindo sem folga de margem: mantém", () => {
-    expect(sugestaoPreco({ ...base, preco: 41, variacao: -0.3 }).tipo).toBe("MANTER");
+  it("vendas caindo sem folga de margem: mantém (desconto tiraria da meta)", () => {
+    expect(sugestaoPreco({ ...base, preco: 41, variacao: -0.3 })).toEqual({ tipo: "MANTER", motivo: "Vendas caindo, mas um desconto tiraria a margem da meta" });
+  });
+
+  it("margem baixa nunca recebe promoção, mesmo com vendas caindo", () => {
+    expect(sugestaoPreco({ ...base, preco: 30, variacao: -0.5 }).tipo).toBe("AUMENTAR");
+  });
+
+  it("demanda em alta com margem abaixo da meta: aumentar, com motivo da demanda", () => {
+    expect(sugestaoPreco({ ...base, preco: 30, variacao: 0.3 })).toMatchObject({ tipo: "AUMENTAR", motivo: "Demanda em alta e margem abaixo da meta" });
+  });
+
+  it("sem vendas nos últimos 3 meses: sinaliza, sem desconto", () => {
+    expect(sugestaoPreco({ ...base, preco: 80, variacao: -1, vendasRecentes: 0 }).tipo).toBe("PARADO");
+  });
+
+  it("sem histórico do ano anterior: mantém", () => {
+    expect(sugestaoPreco({ ...base, preco: 50, variacao: null })).toEqual({ tipo: "MANTER", motivo: "Sem histórico do ano anterior para comparar" });
   });
 
   it("vendas em alta: reajuste de 5%", () => {
