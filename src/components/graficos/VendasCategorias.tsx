@@ -30,70 +30,71 @@ export function VendasCategorias({ produtos }: { produtos: Produto[] }) {
   if (total === 0) return <p className="text-sm text-slate-500">Nenhuma venda concluída nos últimos 12 meses.</p>;
 
   return (
-    <div className="grid gap-5 sm:grid-cols-[11rem_1fr]">
-      <div className="relative h-36">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={categorias}
-              dataKey="receita"
-              nameKey="nome"
-              innerRadius="60%"
-              outerRadius="95%"
-              paddingAngle={categorias.length > 1 ? 2 : 0}
-              stroke="none"
-              isAnimationActive={false}
-              onClick={(d) => setSel((d as unknown as { nome: string }).nome)}
-              className="cursor-pointer"
-            >
-              {categorias.map((c) => (
-                <Cell key={c.nome} fill={cor(c.nome)} opacity={c.nome === atual ? 1 : 0.35} />
-              ))}
-            </Pie>
-            <Tooltip {...tooltipProps} formatter={(v, nome) => [`${moeda(Number(v))} (${percentual(Number(v) / total)})`, nome]} />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-          <span className="text-xs text-slate-500">receita</span>
-          <span className="text-sm font-semibold tabular-nums text-tinta">{moeda(total)}</span>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="relative mx-auto size-36 shrink-0 sm:mx-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={categorias}
+                dataKey="receita"
+                nameKey="nome"
+                innerRadius="60%"
+                outerRadius="95%"
+                paddingAngle={categorias.length > 1 ? 2 : 0}
+                stroke="none"
+                isAnimationActive={false}
+                onClick={(d) => setSel((d as unknown as { nome: string }).nome)}
+                className="cursor-pointer"
+              >
+                {categorias.map((c) => (
+                  <Cell key={c.nome} fill={cor(c.nome)} opacity={c.nome === atual ? 1 : 0.35} />
+                ))}
+              </Pie>
+              <Tooltip {...tooltipProps} formatter={(v, nome) => [`${moeda(Number(v))} (${percentual(Number(v) / total)})`, nome]} />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+            <span className="text-xs text-slate-500">receita</span>
+            <span className="text-sm font-semibold tabular-nums text-tinta">{moeda(total)}</span>
+          </div>
         </div>
-      </div>
 
-      <div className="min-w-0 space-y-3">
-        <ul className="text-sm">
+        <ul className="min-w-[14rem] flex-1 text-sm">
           {categorias.map((c) => (
             <li key={c.nome}>
               <button
                 onClick={() => setSel(c.nome)}
                 aria-pressed={c.nome === atual}
-                className={`grid w-full grid-cols-[0.75rem_1fr_auto_3rem] items-center gap-2 rounded px-2 py-1 text-left hover:bg-slate-50 ${c.nome === atual ? "bg-slate-100 font-semibold" : ""}`}
+                className={`grid w-full grid-cols-[0.75rem_minmax(0,1fr)_auto_3.25rem] items-baseline gap-x-2 rounded px-2 py-1 text-left hover:bg-slate-50 ${c.nome === atual ? "bg-slate-100 font-semibold" : ""}`}
               >
                 <span aria-hidden className="size-2.5 rounded-full" style={{ background: cor(c.nome) }} />
-                <span className="truncate">{c.nome}</span>
-                <span className="text-xs tabular-nums text-slate-500">{numero(c.unidades)} un</span>
+                <span className="break-words">{c.nome}</span>
+                <span className="text-xs font-normal tabular-nums text-slate-500">{numero(c.unidades)} un</span>
                 <span className="text-right tabular-nums text-tinta">{percentual(c.receita / total)}</span>
               </button>
             </li>
           ))}
         </ul>
-        {atual && (
-          <ul className="max-h-40 space-y-1.5 overflow-y-auto border-t border-slate-100 pt-2">
-            {daCategoria.map((p) => (
-              <li key={p.id}>
-                <Link href={`/produtos/${p.id}`} className="block rounded px-2 py-0.5 hover:bg-slate-50" title={`${numero(p.unidades)} un · ${moeda(p.receita)}`}>
-                  <span className="flex justify-between gap-2 text-xs">
-                    <span className="truncate text-tinta">{p.nome}</span>
-                    <span className="tabular-nums text-slate-500">{moeda(p.receita)}</span>
-                  </span>
-                  <span className="mt-0.5 block h-1.5 rounded-full bg-slate-100">
-                    <span className="block h-full rounded-full" style={{ width: `${(p.receita / maior) * 100}%`, background: cor(atual) }} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
+
+      {atual && (
+        <ul className="space-y-2.5 border-t border-slate-100 pt-3">
+          {daCategoria.map((p) => (
+            <li key={p.id}>
+              <Link href={`/produtos/${p.id}`} className="block rounded py-0.5 hover:bg-slate-50" title={`${numero(p.unidades)} un · ${moeda(p.receita)}`}>
+                <span className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 break-words text-tinta">{p.nome}</span>
+                  <span className="shrink-0 font-semibold tabular-nums text-tinta">{moeda(p.receita)}</span>
+                </span>
+                <span className="mt-1 block h-1.5 rounded-full bg-slate-100">
+                  <span className="block h-full rounded-full" style={{ width: `${(p.receita / maior) * 100}%`, background: cor(atual) }} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

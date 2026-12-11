@@ -44,7 +44,7 @@ export default async function Painel() {
         <PainelEstoque linhas={linhas} />
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[3fr_2fr]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section id="precos" className="cartao scroll-mt-6 space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="secao">
@@ -53,15 +53,20 @@ export default async function Painel() {
             </h2>
             <Link href="/financeiro" className="link-acao">Vendas e sugestões</Link>
           </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-            {(["ABAIXO", "NA_META", "ACIMA"] as const).map((s) => (
-              <li key={s} className="flex items-center gap-1.5">
-                <span aria-hidden className={`h-2 w-3 rounded-sm ${ESTILO_MARGEM[s].barra}`} />
-                {ESTILO_MARGEM[s].rotulo}
-              </li>
-            ))}
-            <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 bg-tinta" />meta do produto</li>
-          </ul>
+          <details className="group text-xs text-slate-600">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-slate-500 hover:text-tinta">
+              <span aria-hidden className="transition-transform group-open:rotate-90">›</span> Entenda os indicadores
+            </summary>
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {(["ABAIXO", "NA_META", "ACIMA"] as const).map((s) => (
+                <li key={s} className="flex items-center gap-1.5">
+                  <span aria-hidden className={`h-2 w-3 rounded-sm ${ESTILO_MARGEM[s].barra}`} />
+                  {ESTILO_MARGEM[s].rotulo}
+                </li>
+              ))}
+              <li className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 bg-tinta" />meta do produto</li>
+            </ul>
+          </details>
           <GraficoMargens dados={d.produtos} />
         </section>
 
