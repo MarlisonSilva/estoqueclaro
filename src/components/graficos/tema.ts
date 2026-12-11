@@ -19,6 +19,16 @@ export const COR_ESTADO = {
   VALIDADE: "#8b5cf6",
 };
 
+// Legenda das barras de duração do estoque, da situação mais grave à normal (painel e lista de insumos).
+export const LEGENDA_ESTADO = [
+  { e: "VENCIDO", rotulo: "Vencido" },
+  { e: "ZERADO", rotulo: "Esgotado" },
+  { e: "VERMELHO", rotulo: "Acaba antes da entrega" },
+  { e: "VALIDADE", rotulo: "Vence antes de usar" },
+  { e: "AMARELO", rotulo: "Hora de comprar" },
+  { e: "VERDE", rotulo: "Normal" },
+] as const;
+
 export const COR_MARGEM = { PREJUIZO: "#d03b3b", ABAIXO: "#d03b3b", NA_META: "#2a78d6", ACIMA: "#0ca30c" };
 
 // Categorias de venda: ordem fixa da paleta categórica (azul, laranja, verde-azulado, rosa, oliva, cinza).

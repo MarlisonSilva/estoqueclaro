@@ -135,6 +135,17 @@ export async function listarMovimentacoes(f: FiltroMovimentacoes = {}) {
   return { itens, total };
 }
 
+/** Quantidade e custo por tipo, com os mesmos filtros da lista (menos o tipo). Alimenta o resumo e as contagens dos filtros. */
+export async function totaisPorTipo(f: Omit<FiltroMovimentacoes, "tipo" | "limite" | "pagina"> = {}) {
+  const linhas = await prisma.movimentacao.groupBy({
+    by: ["tipo"],
+    where: { insumoId: f.insumoId, data: f.de || f.ate ? { gte: f.de, lte: f.ate } : undefined },
+    _count: true,
+    _sum: { custoTotal: true },
+  });
+  return new Map(linhas.map((l) => [l.tipo, { n: l._count, custo: l._sum.custoTotal ?? 0 }]));
+}
+
 export function listarMovimentacoesDoPedido(pedidoId: number) {
   return prisma.movimentacao.findMany({
     where: { pedidoId },

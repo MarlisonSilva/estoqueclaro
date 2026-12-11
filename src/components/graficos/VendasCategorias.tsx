@@ -31,7 +31,7 @@ export function VendasCategorias({ produtos }: { produtos: Produto[] }) {
 
   return (
     <div className="grid gap-5 sm:grid-cols-[11rem_1fr]">
-      <div className="relative h-44">
+      <div className="relative h-36">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -77,7 +77,7 @@ export function VendasCategorias({ produtos }: { produtos: Produto[] }) {
           ))}
         </ul>
         {atual && (
-          <ul className="space-y-1.5 border-t border-slate-100 pt-2">
+          <ul className="max-h-40 space-y-1.5 overflow-y-auto border-t border-slate-100 pt-2">
             {daCategoria.map((p) => (
               <li key={p.id}>
                 <Link href={`/produtos/${p.id}`} className="block rounded px-2 py-0.5 hover:bg-slate-50" title={`${numero(p.unidades)} un · ${moeda(p.receita)}`}>
