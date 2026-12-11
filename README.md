@@ -79,20 +79,8 @@ npm test
 
 ## Dados de exemplo
 
-O seed reconstrói a loja desde out/2024 a partir de `prisma/dados/historico.json`, extraído da planilha
-`docs/controle_financeiro.xlsx` (vendas por mês e produto e compras de insumos; sem maquinário e sem nomes de clientes).
-Usa as mesmas regras do sistema (saldo nunca negativo, custo médio ponderado, perda da ficha técnica),
-com gerador pseudoaleatório fixo, então sempre gera os mesmos dados.
+O seed parte do histórico da planilha.
 
-- Vendas: as da planilha em dobro, espalhadas pelos dias do mês. Mês sem registro = mesmo mês do ano
-  anterior ±15%. Cadernos a partir de jan/2026 (primeira compra de wire-o), de 2 a 6 por mês.
-  Mês em que um produto não vendeu recebe 1 ou 2 unidades.
-- Compras: as da planilha, nas datas e preços dela, mais reposição quando o saldo cai abaixo do gatilho,
-  na mesma quantidade e preço da última compra.
-  Insumos sem compra na planilha (papelão, sulfite, papel fotográfico, laminação, tinta de impressora) usam custo de referência.
-- 16 insumos e 12 produtos: canecas de porcelana, interior colorido, polímero e alumínio (com caixinha
-  ou saquinho de presente), garrafa, quebra-cabeça, caderno A5 e universitário (preço da calculadora de produção).
-- ~350 pedidos e ~1.400 movimentações.
 - Os alertas usam os últimos 30 dias a partir de **hoje**. Se você abrir o sistema dias
   depois do seed sem registrar nada, o consumo médio cai. Rode o seed de novo para
   recomeçar a partir da data atual.
