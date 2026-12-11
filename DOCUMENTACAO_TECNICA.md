@@ -91,7 +91,7 @@ scripts/         auditar-estoque.ts (saldo × soma das movimentações)
 test/            setup-banco.ts (prepara o schema "teste"), url-teste.ts
 src/app/         /, /pedidos, /insumos, /insumos/[id], /insumos/novo, /movimentacoes,
                  /produtos, /produtos/[id], /financeiro, /login
-src/components/  formulários, tabelas, Semaforo, SugestaoPreco, graficos/
+src/components/  formulários, Modal (+ ModalNovo*), FiltroAutoEnvio, tabelas, Semaforo, SugestaoPreco, graficos/
 src/lib/         db, auth, fuso, formatacao, erros, regras/, validacao/, supabase/
 src/services/    alertas, previsao, financeiro, insumos, movimentacoes, pedidos, produtos
 ```
@@ -102,14 +102,16 @@ src/services/    alertas, previsao, financeiro, insumos, movimentacoes, pedidos,
 |---|---|
 | `PainelEstoque` | Painel: rosca dos insumos por situação (Normal, Compra recomendada, Crítico, Esgotado) + lista de riscos em barras na escala de dias (barra = dias até acabar, traço = prazo de entrega, losango = validade do lote em risco). Clicar numa fatia, na legenda ou em "Lote vence antes de usar" filtra a lista; clicar numa linha abre o insumo. As linhas vêm de `regras/painel.ts`. |
 | `VendasCategorias` | Painel: rosca da receita de 12 meses por categoria de produto, legenda com unidades e %; clicar numa categoria mostra os produtos dela em barras. |
-| `RankingVendas`, `LucroProdutos` | Financeiro: ranking em barras (alterna receita/unidades, com variação anual) e lucro por produto (receita × margem real) em barras coloridas pela situação da margem; clicar abre o produto. |
-| `GraficoMargens` | Painel: um produto por linha; barra = margem real, traço = meta; situação e sugestão. Exporta `ESTILO_MARGEM`, usado em Produtos. |
+| `DesempenhoProdutos` | Financeiro: uma tabela por produto com unidades, receita em barra, lucro estimado (receita × margem real) em barra colorida pela situação da margem e tendência anual; ordena por receita, lucro ou unidades. |
+| `GraficoMargens` | Painel: um produto por linha; barra = margem real, traço = meta; situação e sugestão. Exporta `ESTILO_MARGEM`, usado em Produtos e no Financeiro. |
 | `GraficoPrevisao` | Detalhe de insumo e de produto: série real, ajuste do método e previsão tracejada. |
-| `GraficoGanhosGastos` | Financeiro: receitas × despesas por mês. |
+| `GraficoGanhosGastos` | Financeiro: receitas e despesas em linhas e o resultado do mês em barras, num eixo só; dica com os três valores por mês. |
 | `SugestaoPreco` | Sugestão de preço em uma linha (painel e financeiro). |
 | `Semaforo` | Selo de situação do insumo (ícone + rótulo, nunca só cor). |
 | `FormMovimentacao` | Lança entrada (com custo e validade do lote), saída manual, perda e ajuste por contagem. Estorno só nasce do cancelamento de pedido. |
-| `TabelaMovimentacoes` | Histórico com data, tipo, quantidade, custo, motivo, pedido e validade. |
+| `TabelaMovimentacoes` | Histórico com data, tipo (selo com cor + rótulo), quantidade, custo total e unitário, motivo, pedido e validade. |
+| `Modal` | Cadastro em modal (`<dialog>` nativo): botão no topo da tela, Esc/fundo/× fecham, conteúdo remonta a cada abertura. Usado por novo produto, insumo, pedido e movimentação. |
+| `FiltroAutoEnvio` | Formulário de filtro GET que envia ao trocar um select ou data; busca envia com Enter. |
 
 ## 4. Banco de dados
 
@@ -236,13 +238,13 @@ Série mensal de meses completos (o mês corrente fica de fora), agregada no ban
 | Tela | Conteúdo |
 |---|---|
 | Painel `/` | Faixa com 3 indicadores (valor em estoque, em produção, insumos que exigem atenção); saúde do estoque (rosca) ligada à lista de riscos em dias (esgotamento e validade); margem × meta com sugestão; vendas por categoria. |
-| Pedidos `/pedidos` | Pendentes por padrão; filtros por status, produto e cliente; novo pedido recolhido; ações de status; faltas de insumo. |
-| Insumos `/insumos` | Busca, categoria, inativos; situação, saldo, custo, valor, data estimada (só para quem precisa de compra). |
+| Pedidos `/pedidos` | Resumo (aguardando arte, em produção, sem insumo para produzir); filtros por status em chips com contagem (pendentes por padrão), produto e cliente; novo pedido em modal; ações de status; faltas de insumo. |
+| Insumos `/insumos` | Resumo (valor em estoque, ativos, exigem atenção); chips de categoria, busca, inativos; saldo e mínimo, barra de duração em dias (prazo de entrega e validade marcados), custo e valor; novo insumo em modal. |
 | Insumo `/insumos/[id]` | Saldo, acaba em, comprar até, custo médio; lotes e validades; consumo mensal e previsão; lançamento; últimas movimentações com atalhos por tipo; dados do insumo. |
-| Movimentações `/movimentacoes` | Filtros por insumo, tipo e período; 50 por página. |
-| Produtos `/produtos` | Custo, preço, preço para a meta, margem/meta, situação. |
+| Movimentações `/movimentacoes` | Resumo de 30 dias (compras, usado na produção, perdas); chips por tipo com contagem; filtros por insumo e período; nova movimentação em modal (`?nova=1` abre direto); 50 por página. |
+| Produtos `/produtos` | Resumo (ativos, margem média, abaixo da meta); chips de categoria, inativos; custo, preço, barra de margem × meta com situação, preço para a meta; novo produto em modal. |
 | Produto `/produtos/[id]` | Custo, preço, margem, preço para a meta; composição e custos por unidade; demanda mensal com previsão. |
-| Financeiro `/financeiro` | Receitas × despesas (12 meses) com totais; ranking de vendas (receita ou unidades); lucro por produto; lista só das recomendações de preço que pedem ação. |
+| Financeiro `/financeiro` | Resumo de 12 meses (receitas, despesas, resultado e % da receita); entrou × saiu mês a mês com mês atual, melhor e pior mês; desempenho por produto numa tabela; recomendações de preço que pedem ação. |
 
 ## 7. Comandos
 
