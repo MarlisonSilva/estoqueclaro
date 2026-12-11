@@ -29,10 +29,10 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
 
   const situacao = ESTILO_MARGEM[situacaoMargem(a.margemReal, a.margemAlvo)];
   const cards = [
-    { rotulo: "Custo por unidade", valor: moeda(a.custoTotal), detalhe: `insumos ${moeda(a.custoInsumos)} + operacional ${moeda(a.custoOperacional)}` },
-    { rotulo: "Preço praticado", valor: moeda(a.precoPraticado), detalhe: a.precoInformado ? `lucro ${moeda(a.lucroUnitario)} por unidade` : "sem preço informado: usando o sugerido" },
+    { rotulo: "Custo por unidade", valor: moeda(a.custoTotal), detalhe: "" },
+    { rotulo: "Preço praticado", valor: moeda(a.precoPraticado), detalhe: a.precoInformado ? `lucro ${moeda(a.lucroUnitario)}` : "sem preço informado: usando o sugerido" },
     { rotulo: "Margem real", valor: a.margemReal === null ? "—" : percentual(a.margemReal), detalhe: situacao.rotulo, cor: situacao.texto },
-    { rotulo: "Preço para a meta", valor: moeda(a.precoSugerido), detalhe: `custo ÷ (1 − ${percentual(a.margemAlvo)})` },
+    { rotulo: "Preço para a meta", valor: moeda(a.precoSugerido), detalhe: "" },
   ];
 
   return (
@@ -70,12 +70,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
 
       <section className="cartao space-y-4 p-0 pt-4">
         <div className="px-4">
-          <h2 className="secao">Composição e custos · por unidade</h2>
-          {a.custoPerda > 0 && (
-            <p className="text-sm text-slate-500">
-              {moeda(a.custoPerda)} de cada unidade são perdas de produção ({percentual(a.custoPerda / a.custoTotal)} do custo).
-            </p>
-          )}
+          <h2 className="secao">Composição e custos</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="tabela">
@@ -141,12 +136,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
       <section className="cartao space-y-3">
         <h2 className="secao">Demanda mensal (unidades pedidas)</h2>
         {demanda.melhor ? (
-          <>
-            <GraficoPrevisao dados={demanda.grafico} unidade="un" nomes={{ real: "Pedidos", previsao: "Previsão" }} />
-            <p className="text-sm text-slate-500">
-              Próximo mês: ~{numero(Math.round(demanda.previsoes[0].valor))} un (±{numero(Math.round(demanda.melhor.erros.rqem))}) · {demanda.melhor.nome.toLowerCase()}
-            </p>
-          </>
+          <GraficoPrevisao dados={demanda.grafico} unidade="un" nomes={{ real: "Pedidos", previsao: "Previsão" }} />
         ) : (
           <p className="text-sm text-slate-500">Histórico insuficiente para prever (são precisos 5 meses completos de pedidos).</p>
         )}

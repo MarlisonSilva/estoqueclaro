@@ -102,7 +102,7 @@ src/services/    alertas, previsao, financeiro, insumos, movimentacoes, pedidos,
 |---|---|
 | `PainelEstoque` | Painel: rosca dos insumos por situação (Normal, Compra recomendada, Crítico, Esgotado) + lista de riscos em barras na escala de dias (barra = dias até acabar, traço = prazo de entrega, losango = validade do lote em risco). Clicar numa fatia, na legenda ou em "Lote vence antes de usar" filtra a lista; clicar numa linha abre o insumo. As linhas vêm de `regras/painel.ts`. |
 | `VendasCategorias` | Painel: rosca da receita de 12 meses por categoria de produto, legenda com unidades e %; clicar numa categoria mostra os produtos dela em barras. |
-| `RankingVendas`, `ReceitaMargem` | Financeiro: ranking em barras (alterna receita/unidades, com variação anual) e dispersão receita × margem colorida pela situação da margem; clicar abre o produto. |
+| `RankingVendas`, `LucroProdutos` | Financeiro: ranking em barras (alterna receita/unidades, com variação anual) e lucro por produto (receita × margem real) em barras coloridas pela situação da margem; clicar abre o produto. |
 | `GraficoMargens` | Painel: um produto por linha; barra = margem real, traço = meta; situação e sugestão. Exporta `ESTILO_MARGEM`, usado em Produtos. |
 | `GraficoPrevisao` | Detalhe de insumo e de produto: série real, ajuste do método e previsão tracejada. |
 | `GraficoGanhosGastos` | Financeiro: receitas × despesas por mês. |
@@ -196,10 +196,10 @@ AGUARDANDO_ARTE ──► EM_PRODUCAO ──► CONCLUIDO
 
 ### Previsão
 
-Série mensal dos últimos 12 meses completos (o mês corrente fica de fora), agregada no banco:
+Série mensal de meses completos (o mês corrente fica de fora), agregada no banco:
 
-- Insumo: consumo líquido (saída + perda − estorno), nunca negativo.
-- Produto: unidades pedidas (data do pedido, sem cancelados). É a demanda; não há estoque de produto
+- Insumo: consumo líquido (saída + perda − estorno), nunca negativo. Histórico inteiro, a partir do primeiro mês com consumo do insumo: o consumo da loja é estável e ruidoso, e com série longa a suavização exponencial de α baixo (média longa) vence as médias curtas.
+- Produto: unidades pedidas (data do pedido, sem cancelados), últimos 12 meses. É a demanda; não há estoque de produto
   acabado (a loja produz sob encomenda), então não há "esgotamento" de produto.
 
 | Método | Fórmula | Parâmetros |
@@ -242,7 +242,7 @@ Série mensal dos últimos 12 meses completos (o mês corrente fica de fora), ag
 | Movimentações `/movimentacoes` | Filtros por insumo, tipo e período; 50 por página. |
 | Produtos `/produtos` | Custo, preço, preço para a meta, margem/meta, situação. |
 | Produto `/produtos/[id]` | Custo, preço, margem, preço para a meta; composição e custos por unidade; demanda mensal com previsão. |
-| Financeiro `/financeiro` | Receitas × despesas (12 meses) com totais; ranking de vendas (receita ou unidades); receita × margem; lista só das recomendações de preço que pedem ação. |
+| Financeiro `/financeiro` | Receitas × despesas (12 meses) com totais; ranking de vendas (receita ou unidades); lucro por produto; lista só das recomendações de preço que pedem ação. |
 
 ## 7. Comandos
 

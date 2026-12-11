@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CartesianGrid, Cell, LabelList, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { moeda, numero, percentual } from "@/lib/formatacao";
 import type { SituacaoMargem } from "@/lib/regras/custo";
-import { COR, COR_MARGEM, eixoProps, tooltipProps } from "./tema";
+import { COR, COR_MARGEM } from "./tema";
 
 type Produto = {
   id: number;
@@ -68,42 +66,34 @@ export function RankingVendas({ produtos }: { produtos: Produto[] }) {
 }
 
 /**
- * Receita × margem real: o canto de baixo à direita (vende muito, margem baixa) é onde o preço mais pesa.
- * Cor = situação da margem frente à meta do produto. Clicar num ponto abre o produto.
+ * Lucro por produto (receita × margem real) em barras; cor = situação da margem frente à meta.
+ * Mostra onde o dinheiro de fato vem, e a margem % ao lado. Clicar abre o produto.
  */
-export function ReceitaMargem({ produtos }: { produtos: Produto[] }) {
-  const router = useRouter();
-  const dados = produtos.filter((p) => p.margemReal !== null).map((p) => ({ ...p, margem: p.margemReal! * 100 }));
+export function LucroProdutos({ produtos }: { produtos: Produto[] }) {
+  const lista = produtos
+    .filter((p) => p.margemReal !== null)
+    .map((p) => ({ ...p, lucro: p.receita * p.margemReal! }))
+    .sort((a, b) => b.lucro - a.lucro);
+  const maior = Math.max(1, ...lista.map((p) => Math.abs(p.lucro)));
 
   return (
-    <ResponsiveContainer width="100%" height={280}>
-      <ScatterChart margin={{ left: 8, right: 24, top: 16, bottom: 8 }}>
-        <CartesianGrid stroke={COR.grade} />
-        <XAxis type="number" dataKey="receita" name="Receita" {...eixoProps} tickFormatter={(v) => `R$ ${numero(Math.round(v / 100) / 10)} mil`} />
-        <YAxis type="number" dataKey="margem" name="Margem" unit="%" {...eixoProps} width={48} domain={[(min: number) => Math.min(0, Math.floor(min / 10) * 10), "auto"]} />
-        <ZAxis range={[120, 120]} />
-        <Tooltip
-          {...tooltipProps}
-          cursor={{ strokeDasharray: "3 3" }}
-          content={({ payload }) => {
-            const p = payload?.[0]?.payload as (typeof dados)[number] | undefined;
-            if (!p) return null;
-            return (
-              <div className="rounded-lg border border-black/10 bg-white px-3 py-2 text-xs shadow-sm">
-                <p className="font-semibold text-tinta">{p.nome}</p>
-                <p>Receita {moeda(p.receita)} · {numero(p.unidades)} un</p>
-                <p>Margem {percentual(p.margemReal!)} · meta {percentual(p.margemAlvo)}</p>
-              </div>
-            );
-          }}
-        />
-        <Scatter data={dados} isAnimationActive={false} onClick={(d) => router.push(`/produtos/${(d as unknown as { id: number }).id}`)} className="cursor-pointer">
-          {dados.map((p) => (
-            <Cell key={p.id} fill={COR_MARGEM[p.situacao]} />
-          ))}
-          <LabelList dataKey="nome" position="top" style={{ fontSize: 11, fill: COR.texto }} />
-        </Scatter>
-      </ScatterChart>
-    </ResponsiveContainer>
+    <ul className="space-y-2.5">
+      {lista.map((p) => (
+        <li key={p.id}>
+          <Link href={`/produtos/${p.id}`} className="block rounded hover:bg-slate-50" title={`Receita ${moeda(p.receita)} · margem ${percentual(p.margemReal!)} (meta ${percentual(p.margemAlvo)})`}>
+            <span className="flex justify-between gap-2 text-sm">
+              <span className="truncate text-tinta">{p.nome}</span>
+              <span className="flex gap-3 tabular-nums">
+                <span className="text-xs text-slate-500">{percentual(p.margemReal!)}</span>
+                <span className={`font-semibold ${p.lucro < 0 ? "text-red-700" : "text-tinta"}`}>{moeda(p.lucro)}</span>
+              </span>
+            </span>
+            <span className="mt-1 block h-2.5 rounded-full bg-slate-100">
+              <span className="block h-full rounded-full" style={{ width: `${(Math.abs(p.lucro) / maior) * 100}%`, background: COR_MARGEM[p.situacao] }} />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

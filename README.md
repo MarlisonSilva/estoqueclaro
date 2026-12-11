@@ -86,7 +86,9 @@ com gerador pseudoaleatório fixo, então sempre gera os mesmos dados.
 
 - Vendas: as da planilha em dobro, espalhadas pelos dias do mês. Mês sem registro = mesmo mês do ano
   anterior ±15%. Cadernos a partir de jan/2026 (primeira compra de wire-o), de 2 a 6 por mês.
-- Compras: as da planilha, nas datas e preços dela, mais reposição quando o saldo cai abaixo do gatilho.
+  Mês em que um produto não vendeu recebe 1 ou 2 unidades.
+- Compras: as da planilha, nas datas e preços dela, mais reposição quando o saldo cai abaixo do gatilho,
+  na mesma quantidade e preço da última compra.
   Insumos sem compra na planilha (papelão, sulfite, papel fotográfico, laminação, tinta de impressora) usam custo de referência.
 - 16 insumos e 12 produtos: canecas de porcelana, interior colorido, polímero e alumínio (com caixinha
   ou saquinho de presente), garrafa, quebra-cabeça, caderno A5 e universitário (preço da calculadora de produção).
@@ -103,7 +105,7 @@ com gerador pseudoaleatório fixo, então sempre gera os mesmos dados.
 | **Pedidos** (`/pedidos`) | Pendentes por padrão (concluídos e cancelados pelo filtro); registro e fluxo de status com baixa automática, bloqueio por falta e estorno |
 | **Insumos** (`/insumos`) | Lista com situação, saldo, custo, valor e data estimada de fim (só para quem precisa de compra); no detalhe: quando acaba, até quando comprar, lotes e validades, consumo mensal com previsão, lançamento de movimentação e histórico |
 | **Produtos** (`/produtos`) | Custo, preço, preço para a meta, margem e situação; no detalhe, composição e custos por unidade e previsão de demanda mensal |
-| **Financeiro** (`/financeiro`) | Receitas × despesas dos últimos 12 meses; ranking de vendas (receita ou unidades); receita × margem; recomendações de preço (subir, promoção, reajuste, sem vendas) |
+| **Financeiro** (`/financeiro`) | Receitas × despesas dos últimos 12 meses; ranking de vendas (receita ou unidades); lucro por produto; recomendações de preço (subir, promoção, reajuste, sem vendas) |
 
 O histórico completo de movimentações (`/movimentacoes`, filtros e paginação) fica acessível pela tela de Insumos.
 
@@ -237,7 +239,7 @@ Dias, meses e horários seguem o fuso `America/Sao_Paulo` (`src/lib/fuso.ts`), q
   Ex.: vence dia 14 e acaba dia 12 → alerta. Sem consumo, todo lote com validade é alertado.
 
 ### Previsão (período mensal)
-- Insumos: consumo mensal dos últimos 12 meses **completos**. Produtos: unidades pedidas por mês (sem cancelados).
+- Insumos: consumo mensal de todos os meses **completos** desde o primeiro consumo do insumo. Produtos: unidades pedidas por mês nos últimos 12 meses (sem cancelados).
 - Métodos comparados:
   - Média móvel simples, k = 2, 3 e 4: `F(t+1) = [Y(t) + … + Y(t−k+1)] ÷ k`.
   - Média móvel ponderada, k = 2, 3 e 4: pesos 1..k, o mês mais recente pesa k.

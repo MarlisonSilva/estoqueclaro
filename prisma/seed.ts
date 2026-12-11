@@ -160,6 +160,7 @@ const PRODUTOS: ProdutoSeed[] = [
 // ---------------------------------------------------------------------------
 // Vendas por mês: planilha onde há registro; nos meses sem registro, o mesmo mês do ano anterior ±15%.
 // Cadernos começam em jan/2026 (primeira compra de wire-o), de 2 a 6 por mês.
+// Depois de dobrar, mês em que um produto não vendeu recebe 1 ou 2 unidades.
 // Tudo em dobro, espalhado pelos dias do mês.
 // ---------------------------------------------------------------------------
 
@@ -184,6 +185,17 @@ for (let d = new Date(INICIO); d <= hoje; d = new Date(d.getFullYear(), d.getMon
   vendasDoMes.set(mes, Object.fromEntries(Object.entries(qtd).map(([k, n]) => [k, n * 2])));
 }
 
+const preenchidos = new Set<string>();
+// Nenhum produto fica um mês sem vender: mês vazio recebe 1 ou 2 unidades (cadernos, a partir de jan/2026).
+for (const [mes, qtd] of vendasDoMes) {
+  for (const p of PRODUTOS) {
+    if (p.categoria === "Cadernos" && mes < "2026-01") continue;
+    if (qtd[p.chave]) continue;
+    qtd[p.chave] = entre(1, 2);
+    preenchidos.add(`${mes}|${p.chave}`);
+  }
+}
+
 type PedidoSim = {
   produto: string;
   cliente: string;
@@ -192,6 +204,7 @@ type PedidoSim = {
   status: "AGUARDANDO_ARTE" | "EM_PRODUCAO" | "CONCLUIDO" | "CANCELADO";
   criadoEm: Date;
   concluidoEm?: Date;
+  semCancelar?: boolean; // venda que garante o mês: não entra no sorteio de cancelamento
 };
 
 const CLIENTES = [
@@ -216,6 +229,7 @@ for (const [mes, qtd] of vendasDoMes) {
         precoUnitario: p.precoVenda,
         status: "AGUARDANDO_ARTE",
         criadoEm: noDia(new Date(ano, m - 1, entre(1, ultimoDia)), entre(8, 18)),
+        semCancelar: preenchidos.has(`${mes}|${chave}`),
       });
     }
   }
@@ -226,7 +240,7 @@ pedidos.sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime());
 // Simulação dia a dia: compras da planilha, produção e reposição
 // ---------------------------------------------------------------------------
 
-type Estado = { saldo: number; custo: number; ultimoCusto: number };
+type Estado = { saldo: number; custo: number; ultimoCusto: number; ultimaQtd: number };
 type MovSim = {
   insumo: string;
   tipo: TipoMovimentacao;
@@ -238,7 +252,7 @@ type MovSim = {
   pedido?: number;
 };
 
-const estado = new Map<string, Estado>(INSUMOS.map((i) => [i.chave, { saldo: 0, custo: 0, ultimoCusto: i.custoBase }]));
+const estado = new Map<string, Estado>(INSUMOS.map((i) => [i.chave, { saldo: 0, custo: 0, ultimoCusto: i.custoBase, ultimaQtd: i.lote }]));
 const movs: MovSim[] = [];
 const insumoPorChave = new Map(INSUMOS.map((i) => [i.chave, i]));
 
@@ -248,12 +262,14 @@ function registrar(chave: string, tipo: TipoMovimentacao, quantidade: number, da
   if (tipo === "ENTRADA") {
     e.custo = custoMedioPonderado(e.saldo, e.custo, qtd, custoEntrada!);
     e.ultimoCusto = custoEntrada!;
+    e.ultimaQtd = qtd;
   }
   e.saldo = aplicarMovimento(e.saldo, tipo, qtd); // lança se ficar negativo
   movs.push({ insumo: chave, tipo, quantidade: qtd, custoUnitario: tipo === "ENTRADA" ? custoEntrada! : e.custo, motivo, data, pedido, validade });
 }
 
-function comprar(i: InsumoSeed, dia: Date, quantidade = i.lote, custo = estado.get(i.chave)!.ultimoCusto) {
+// Reposição: mesma quantidade e preço da última compra.
+function comprar(i: InsumoSeed, dia: Date, quantidade = estado.get(i.chave)!.ultimaQtd, custo = estado.get(i.chave)!.ultimoCusto) {
   const validade = i.validadeDias ? new Date(dia.getTime() + i.validadeDias * DIA) : undefined;
   registrar(i.chave, "ENTRADA", quantidade, noDia(dia, 9), "Compra", arredondarCusto(custo), undefined, validade);
 }
@@ -287,7 +303,7 @@ for (let dia = new Date(INICIO); dia <= hoje; dia = new Date(dia.getTime() + DIA
   pedidos.forEach((ped, idx) => {
     if (ped.status !== "AGUARDANDO_ARTE" || ped.criadoEm >= dia) return;
     if (dia.getTime() - ped.criadoEm.getTime() < DIA / 2 || (recente && aleatorio() < 0.5)) return;
-    if (aleatorio() < 0.03) {
+    if (!ped.semCancelar && aleatorio() < 0.03) {
       ped.status = "CANCELADO";
       return;
     }
