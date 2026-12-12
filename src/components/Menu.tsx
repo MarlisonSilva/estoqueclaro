@@ -10,6 +10,7 @@ const ICONES: Record<string, string> = {
   "/insumos": "M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8",
   "/produtos": "M5 3h14v18H5V3Zm4 5h6m-6 4h6m-6 4h3",
   "/financeiro": "M12 3v18m4-14H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8",
+  "/sobre": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v6m0-9v.01",
 };
 
 const LINKS = [
@@ -18,6 +19,7 @@ const LINKS = [
   { href: "/insumos", rotulo: "Insumos" },
   { href: "/produtos", rotulo: "Produtos" },
   { href: "/financeiro", rotulo: "Financeiro" },
+  { href: "/sobre", rotulo: "Sobre" },
 ];
 
 export function Menu() {
